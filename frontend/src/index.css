@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-[#F5F5F5] text-neutral-900 antialiased;
+  }
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  select,
+  textarea {
+    background-color: #ffffff;
+    color: #151d2a;
+    border-color: #cbd5e1;
+    color-scheme: light;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: #94a3b8;
+  }
+  select option {
+    background-color: #ffffff;
+    color: #151d2a;
+  }
+  input:not([type='checkbox']):not([type='radio']):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: #ca743e;
+    box-shadow: 0 0 0 2px rgba(202, 116, 62, 0.18);
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
