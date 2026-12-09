@@ -422,7 +422,7 @@ CREATE TRIGGER trg_validate_bandai_gunpla_grade
 -- CHỈ MỤC TỐI ƯU TRUY VẤN (INDEXES)
 -- ============================================================================
 CREATE INDEX IF NOT EXISTS "idx_san_pham_filter" ON "san_pham" ("da_xoa", "trang_thai_hang", "ma_danh_muc", "ma_thuong_hieu", "cap_do_grade");
-CREATE INDEX IF NOT EXISTS "idx_hinh_anh_san_pham_main" ON "hinh_anh_san_pham" ("ma_san_pham", "la_anh_chinh" DESC, "thu_tu_hien_thi" ASC);
+CREATE INDEX IF NOT EXISTS "idx_hinh_anh_san_pham_main" ON "hinh_anh_san_pham" ("ma_san_pham", "la_anh_chinh" DESC, "thu_tu" ASC);
 CREATE INDEX IF NOT EXISTS "idx_don_hang_user_status" ON "don_hang" ("ma_nguoi_dung", "trang_thai_don_hang", "ngay_tao" DESC);
 CREATE INDEX IF NOT EXISTS "idx_don_hang_cron_online" ON "don_hang" ("trang_thai_don_hang", "han_thanh_toan") WHERE "trang_thai_don_hang" = 'CHO_THANH_TOAN';
 CREATE INDEX IF NOT EXISTS "idx_don_hang_cron_preorder" ON "don_hang" ("loai_don_hang", "han_tat_toan_pre_order") WHERE "loai_don_hang" = 'PRE_ORDER';

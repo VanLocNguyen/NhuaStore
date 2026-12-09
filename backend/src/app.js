@@ -87,7 +87,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/webhooks', webhookRoutes);
 
 // Phục vụ bản build Frontend React SPA khi triển khai gộp trên Render / Production
-const frontendDistDir = path.join(__dirname, '../../..', 'frontend', 'dist');
+const frontendDistDir = path.join(__dirname, '../..', 'frontend', 'dist');
 const frontendIndexHtml = path.join(frontendDistDir, 'index.html');
 if (fs.existsSync(frontendIndexHtml)) {
   app.use(express.static(frontendDistDir));
