@@ -218,6 +218,7 @@ router.post('/checkout', async (req, res, next) => {
     const {
       mode = 'CART',
       items: buyNowItems = [],
+      selected_product_ids = [],
       ma_dia_chi_giao,
       don_vi_van_chuyen = 'GHN',
       phuong_thuc_thanh_toan = 'COD',
@@ -225,6 +226,9 @@ router.post('/checkout', async (req, res, next) => {
       ghi_chu_don_hang = '',
       otp_code,
     } = req.body;
+    const selectedProductIds = Array.isArray(selected_product_ids)
+      ? selected_product_ids.map((id) => String(id || '').trim()).filter(Boolean)
+      : [];
 
     const carrier = String(don_vi_van_chuyen || 'GHN').toUpperCase();
     if (!ma_dia_chi_giao) {
@@ -266,14 +270,21 @@ router.post('/checkout', async (req, res, next) => {
           );
         }
       } else {
-        const { rows: cartEst } = await db.query(
-          `SELECT COALESCE(SUM(gh.so_luong), 1)::int AS total_qty,
-                  COALESCE(SUM(gh.so_luong * sp.gia_khuyen_mai), 0)::numeric AS total_goods
-           FROM gio_hang gh
-           JOIN san_pham sp ON sp.ma_san_pham = gh.ma_san_pham
-           WHERE gh.ma_nguoi_dung = $1`,
-          [req.user.ma_nguoi_dung]
-        );
+        const cartEstQuery = selectedProductIds.length > 0
+          ? `SELECT COALESCE(SUM(gh.so_luong), 1)::int AS total_qty,
+                    COALESCE(SUM(gh.so_luong * sp.gia_khuyen_mai), 0)::numeric AS total_goods
+             FROM gio_hang gh
+             JOIN san_pham sp ON sp.ma_san_pham = gh.ma_san_pham
+             WHERE gh.ma_nguoi_dung = $1 AND gh.ma_san_pham = ANY($2::varchar[])`
+          : `SELECT COALESCE(SUM(gh.so_luong), 1)::int AS total_qty,
+                    COALESCE(SUM(gh.so_luong * sp.gia_khuyen_mai), 0)::numeric AS total_goods
+             FROM gio_hang gh
+             JOIN san_pham sp ON sp.ma_san_pham = gh.ma_san_pham
+             WHERE gh.ma_nguoi_dung = $1`;
+        const cartEstParams = selectedProductIds.length > 0
+          ? [req.user.ma_nguoi_dung, selectedProductIds]
+          : [req.user.ma_nguoi_dung];
+        const { rows: cartEst } = await db.query(cartEstQuery, cartEstParams);
         estTotalQty = Math.max(1, Number(cartEst[0]?.total_qty || 1));
         estGoodsValue = Number(cartEst[0]?.total_goods || 0);
       }
@@ -320,12 +331,17 @@ router.post('/checkout', async (req, res, next) => {
           so_luong,
         }));
       } else {
-        const cartRes = await client.query(
-          `SELECT ma_san_pham, so_luong FROM gio_hang WHERE ma_nguoi_dung = $1`,
-          [req.user.ma_nguoi_dung]
-        );
+        const cartRes = selectedProductIds.length > 0
+          ? await client.query(
+              `SELECT ma_san_pham, so_luong FROM gio_hang WHERE ma_nguoi_dung = $1 AND ma_san_pham = ANY($2::varchar[])`,
+              [req.user.ma_nguoi_dung, selectedProductIds]
+            )
+          : await client.query(
+              `SELECT ma_san_pham, so_luong FROM gio_hang WHERE ma_nguoi_dung = $1`,
+              [req.user.ma_nguoi_dung]
+            );
         if (cartRes.rows.length === 0) {
-          return { ok: false, status: 400, message: 'Giỏ hàng đang trống.' };
+          return { ok: false, status: 400, message: 'Giỏ hàng đang trống hoặc chưa chọn sản phẩm.' };
         }
         requestedItems = cartRes.rows;
       }
@@ -603,9 +619,16 @@ router.post('/checkout', async (req, res, next) => {
         });
       }
 
-      // Chỉ xóa giỏ hàng khi đặt từ CART (chế độ BUY_NOW giữ nguyên giỏ hàng!)
+      // Chỉ xóa các sản phẩm đã đặt khỏi giỏ hàng khi đặt từ CART (chế độ BUY_NOW giữ nguyên giỏ hàng!)
       if (mode === 'CART') {
-        await client.query(`DELETE FROM gio_hang WHERE ma_nguoi_dung = $1`, [req.user.ma_nguoi_dung]);
+        if (selectedProductIds.length > 0) {
+          await client.query(
+            `DELETE FROM gio_hang WHERE ma_nguoi_dung = $1 AND ma_san_pham = ANY($2::varchar[])`,
+            [req.user.ma_nguoi_dung, selectedProductIds]
+          );
+        } else {
+          await client.query(`DELETE FROM gio_hang WHERE ma_nguoi_dung = $1`, [req.user.ma_nguoi_dung]);
+        }
       }
 
       return { ok: true, orders: createdOrders };

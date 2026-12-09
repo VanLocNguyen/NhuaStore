@@ -251,38 +251,8 @@ export default function AuthPage() {
   };
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <div className="grid grid-cols-1 overflow-hidden rounded-lg border border-neutral-200 bg-white lg:grid-cols-12">
-        {/* Cột trái: Thông tin thương hiệu & quyền lợi thành viên */}
-        <div className="flex flex-col justify-between border-b border-neutral-200 bg-brand-navy p-6 text-white sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r">
-          <div>
-            <img
-              src="/logo-nhua-store.jpg"
-              alt="Nhựa Store"
-              className="h-14 w-14 rounded border border-neutral-700 object-cover"
-            />
-            <div className="mt-4 inline-block rounded bg-brand-orange/20 px-2.5 py-1 font-mono text-xs font-bold text-brand-orange">
-              MEMBER PORTAL // NHỰA STORE
-            </div>
-            <h1 className="mt-3 text-2xl font-black leading-snug tracking-tight">
-              Tài khoản thành viên mô hình lắp ráp chính hãng
-            </h1>
-            <p className="mt-2 text-xs leading-relaxed text-neutral-300">
-              Đồng bộ giỏ hàng, giữ slot Pre-order qua MoMo, tích điểm 4 hạng thành viên (NEWBIE → ME_NHUA → NGHIEN_NHUA → TRUM_NHUA) và bảo hành part lỗi 7 ngày.
-            </p>
-            <ul className="mt-6 space-y-2.5 text-xs text-neutral-300">
-              <li>• Xác thực OTP 6 số (hiệu lực 5 phút), tự khóa 15 phút khi sai 5 lần.</li>
-              <li>• Quy đổi 10.000đ chi tiêu = 1 điểm tích lũy.</li>
-              <li>• Địa chỉ giao hàng 2 cấp (Phường/Xã – Tỉnh/Thành phố).</li>
-            </ul>
-          </div>
-          <div className="mt-8 border-t border-neutral-800 pt-4 font-mono text-[11px] text-neutral-400">
-            JWT + Refresh Token • Bcrypt • Rate-Limit OTP
-          </div>
-        </div>
-
-        {/* Cột phải: Khu vực hiển thị form theo từng chế độ xác thực */}
-        <div className="p-6 sm:p-8 lg:col-span-7">
+    <main className="mx-auto max-w-xl px-4 py-8 sm:px-6">
+      <div className="overflow-hidden rounded-lg border border-neutral-200 bg-white p-6 sm:p-8">
           {/* Thanh tab chuyển đổi nhanh giữa Đăng nhập và Đăng ký */}
           {(mode === 'login' || mode === 'register') && (
             <div className="mb-6 grid grid-cols-2 rounded-md border border-neutral-200 bg-neutral-100 p-1 text-xs font-bold">
@@ -587,7 +557,6 @@ export default function AuthPage() {
               </div>
             </form>
           )}
-        </div>
       </div>
     </main>
   );

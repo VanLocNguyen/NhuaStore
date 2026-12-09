@@ -73,7 +73,11 @@ INSERT INTO "dia_chi_giao_hang" (
 ) VALUES
   ('50000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003', 'Nguyễn Văn Lộc', '0912345678', '12 Nguyễn Huệ', 'Phường Bến Nghé', 'TP. Hồ Chí Minh', true, false, NULL),
   ('50000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000003', 'Nguyễn Văn Lộc', '0912345678', '45 Trần Phú', 'Phường 4', 'TP. Hồ Chí Minh', false, false, NULL),
-  ('50000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000004', 'Hồ Ngọc Như Ý', '0987654321', '88 Lê Lợi', 'Phường Bến Thành', 'TP. Hồ Chí Minh', true, false, NULL)
+  ('50000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000004', 'Hồ Ngọc Như Ý', '0987654321', '88 Lê Lợi', 'Phường Bến Thành', 'TP. Hồ Chí Minh', true, false, NULL),
+  ('50000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000005', 'Phạm Thị Thu Trinh', '0933000005', '125 Hai Bà Trưng', 'Phường Tân Định', 'TP. Hồ Chí Minh', true, false, NULL),
+  ('50000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000006', 'Thọ Bá Diệu Hiền', '0933000006', '210 Cách Mạng Tháng 8', 'Phường Võ Thị Sáu', 'TP. Hồ Chí Minh', true, false, NULL),
+  ('50000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000007', 'Lê Thái Dương', '0933000007', '56 Phố Huế', 'Phường Hàng Bài', 'TP. Hà Nội', true, false, NULL),
+  ('50000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000008', 'Nguyễn Văn Tài', '0933000008', '79 Bạch Đằng', 'Phường Hải Châu', 'TP. Đà Nẵng', true, false, NULL)
 ON CONFLICT ("ma_dia_chi") DO NOTHING;
 
 -- ----------------------------------------------------------------------------
@@ -157,11 +161,24 @@ INSERT INTO "san_pham" (
   ('40000000-0000-4000-8000-000000000070', 'Blokees Marvel Spider-Man Galaxy Version 06 (Blind Box)', 'blokees-marvel-galaxy-version-06', 'Marvel: Spider-Man (Hero 10)', '20000000-0000-4000-8000-000000000008', '30000000-0000-4000-8000-000000000023', 159000.00, 149000.00, 18, 18, 'CO_SAN', false, 0.00, 0, 0, NULL, NULL, true, 9, 159000.00, 149000.00, 1390000.00, 1290000.00, NULL, 'Non-scale', 'DE', 10, 'ABS', E'Mô hình Marvel Spider-Man Hero 10 GV06 (1 hộp lẻ ngẫu nhiên hoặc Full Box 9 hộp không trùng)\nĐàn guitar Spider-Punk / tàu lượn Green Goblin / hiệu ứng theo nhân vật\nBàn tay thay thế & Đế trưng bày kèm thẻ sưu tầm\nSách hướng dẫn lắp ráp', E'Wave tiếp theo Blokees Marvel Galaxy Version 06 (mã 81146) bản quyền chính thức Marvel, nổi bật với dàn nhân vật Spider-Verse cực chất như Spider-Punk, Scarlet Spider, Green Goblin cùng phiên bản ẩn.\nCho phép tùy chọn mua 1 hộp lẻ (Random) trải nghiệm hoặc Full Box 9 hộp nguyên seal tiết kiệm hơn và không trùng mẫu thường.\nChất liệu nhựa ABS bền đẹp, chi tiết in sắc sảo, lắp ráp nhanh gọn không cần dụng cụ, kích thước ~10cm cực hợp trưng bày góc bàn.', false, NULL, '2026-12-09 10:05:00'),
   ('40000000-0000-4000-8000-000000000071', 'Blokees Marvel Champion Class 01 Iron Man MK85', 'blokees-marvel-champion-class-01-iron-man-mk85', 'Marvel: The Infinity Saga (Champion Class)', '20000000-0000-4000-8000-000000000008', '30000000-0000-4000-8000-000000000023', 460000.00, 429000.00, 10, 10, 'CO_SAN', false, 0.00, 0, 0, NULL, NULL, false, 0, NULL, NULL, NULL, NULL, NULL, 'Non-scale', 'DE', 13.4, 'ABS, PVC', E'Cụm đèn LED phát sáng mắt & lò phản ứng ngực Arc Reactor x1 bộ\nCánh năng lượng sau lưng (Nano Lightning Refocuser) x1 bộ\nLưỡi kiếm năng lượng, pháo tay Nano & hiệu ứng tia đẩy lửa x1 bộ\nBàn tay thay thế & Đế trưng bày chuyên dụng x1 bộ', E'Mô hình lắp ráp cao cấp dòng Champion Class 01 (mã 73923) của Blokees tái hiện chuẩn xác bộ giáp tối thượng Iron Man Mark LXXXV trong bom tấn Avengers: Endgame.\nSở hữu 39 điểm khớp siêu linh hoạt (khớp vai bướm, gập ngực, cổ tay cầu đôi) giúp tạo trọn vẹn các tư thế tiếp đất siêu anh hùng (Superhero Landing) và khai hỏa Repulsor.\nTích hợp sẵn đèn LED phát sáng phần mắt và lò phản ứng ngực Arc Reactor; sơn phủ ánh kim đỏ – vàng sang trọng, lắp ráp bấm khớp không cần kềm hay keo.', false, NULL, '2026-12-09 10:10:00'),
   ('40000000-0000-4000-8000-000000000072', 'Blokees Marvel Champion Class 03 Captain America', 'blokees-marvel-champion-class-03-captain-america', 'Marvel: The Infinity Saga (Champion Class)', '20000000-0000-4000-8000-000000000008', '30000000-0000-4000-8000-000000000023', 460000.00, 429000.00, 10, 10, 'CO_SAN', false, 0.00, 0, 0, NULL, NULL, false, 0, NULL, NULL, NULL, NULL, NULL, 'Non-scale', 'DE', 13.4, 'ABS, PVC', E'Khiên Vibranium biểu tượng (kèm dây đeo gắn tay/lưng) x1\nBúa thần Mjolnir (tái hiện khoảnh khắc xứng đáng trong Endgame) x1\nBàn tay thay thế đa dạng tư thế (cầm búa, ném khiên, nắm đấm) x1 bộ\nĐế trưng bày chuyên dụng x1', E'Mô hình lắp ráp chính hãng Blokees Marvel Infinity Saga Champion Class 03 tái hiện hình ảnh Đội trưởng Mỹ Steve Rogers trong trận chiến cuối cùng của Avengers: Endgame.\nTrang bị đầy đủ cặp vũ khí huyền thoại gồm Khiên Vibranium và Búa Mjolnir, đi kèm kết cấu 37 điểm khớp (khuỷu tay/đầu gối khớp kép, hông kéo thả) cho biên độ tạo dáng điện ảnh.\nBề mặt giáp vảy xanh đậm và dây đai da được đúc nổi sắc nét, các mảnh nhựa ABS/PVC sơn màu sẵn bấm khớp chắc chắn không cần keo dán.', false, NULL, '2026-12-09 10:15:00'),
-  ('40000000-0000-4000-8000-000000000073', 'Blokees Marvel Champion Class 06 Spider-Man (Marvel Rivals)', 'blokees-marvel-champion-class-06-spider-man', 'Marvel Rivals (Champion Class)', '20000000-0000-4000-8000-000000000008', '30000000-0000-4000-8000-000000000023', 460000.00, 429000.00, 12, 12, 'CO_SAN', false, 0.00, 0, 0, NULL, NULL, false, 0, NULL, NULL, NULL, NULL, NULL, 'Non-scale', 'DE', 14, 'ABS, PVC', E'Hiệu ứng bắn tơ nhện & dây tơ đu người nhiều chiều dài x1 bộ\nBàn tay thay thế (bắn tơ, bám tường, nắm đấm) x1 bộ\nMắt kính thay đổi biểu cảm x1 bộ\nĐế trưng bày khớp trục hỗ trợ tạo dáng bay nhảy x1', E'Mô hình lắp ráp Champion Class 06 (mã 81118) bản quyền chính thức dựa trên tạo hình Người Nhện phong cách hiện đại trong tựa game bom tấn Marvel Rivals.\nThiết kế cơ thể gọn gàng đầy cơ bắp với hơn 42 điểm khớp siêu linh hoạt, dễ dàng uốn gập tái hiện các tư thế nhào lộn, đu tơ và bám tường đặc trưng của Spider-Man.\nCác đường vân mạng nhện và biểu tượng nhện đen trên ngực được hoàn thiện sắc nét; lắp ráp nhanh không cần dụng cụ và đi kèm nhiều hiệu ứng bắn tơ bắt mắt.', false, NULL, '2026-12-09 10:20:00')
+  ('40000000-0000-4000-8000-000000000073', 'Blokees Marvel Champion Class 06 Spider-Man (Marvel Rivals)', 'blokees-marvel-champion-class-06-spider-man', 'Marvel Rivals (Champion Class)', '20000000-0000-4000-8000-000000000008', '30000000-0000-4000-8000-000000000023', 460000.00, 429000.00, 12, 12, 'CO_SAN', false, 0.00, 0, 0, NULL, NULL, false, 0, NULL, NULL, NULL, NULL, NULL, 'Non-scale', 'DE', 14, 'ABS, PVC', E'Hiệu ứng bắn tơ nhện & dây tơ đu người nhiều chiều dài x1 bộ\nBàn tay thay thế (bắn tơ, bám tường, nắm đấm) x1 bộ\nMắt kính thay đổi biểu cảm x1 bộ\nĐế trưng bày khớp trục hỗ trợ tạo dáng bay nhảy x1', E'Mô hình lắp ráp Champion Class 06 (mã 81118) bản quyền chính thức dựa trên tạo hình Người Nhện phong cách hiện đại trong tựa game bom tấn Marvel Rivals.\nThiết kế cơ thể gọn gàng đầy cơ bắp với hơn 42 điểm khớp siêu linh hoạt, dễ dàng uốn gập tái hiện các tư thế nhào lộn, đu tơ và bám tường đặc trưng của Spider-Man.\nCác đường vân mạng nhện và biểu tượng nhện đen trên ngực được hoàn thiện sắc nét; lắp ráp nhanh không cần dụng cụ và đi kèm nhiều hiệu ứng bắn tơ bắt mắt.', false, NULL, '2026-12-09 10:20:00'),
+  ('40000000-0000-4000-8000-000000000074', 'RG 1/144 RX-78-2 Gundam Ver.2.0', 'rg-rx-78-2-gundam-ver-2-0', 'Mobile Suit Gundam', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000028', 1050000.00, 990000.00, 0, 0, 'PRE_ORDER', true, 300000.00, 30, 25, 'DAT_NSX', '2027-03-20 00:00:00', false, 0, NULL, NULL, NULL, NULL, 'RG', '1/144', 'TRUNG_BINH', 13, 'PS, ABS', E'Beam Rifle x1\nHyper Bazooka x1\nShield x1\nBeam Saber x2 (kèm lưỡi hiệu ứng)\nCore Fighter biến hình thành Core Block x1\nBàn tay thay thế & Decal Realistic x1 bộ', E'Phiên bản kỷ niệm 45 năm Gunpla — RG #40 1/144 RX-78-2 Gundam Ver.2.0 thiết kế lại toàn bộ khung xương trong (Inner Frame) theo triết lý bán liền khối cực kỳ cứng cáp.\nCho phép lắp hoàn chỉnh bộ khung xương cơ khí trước khi ốp giáp ngoài như một mẫu PG Unleashed thu nhỏ tỉ lệ 1/144.\nTích hợp phi cơ Core Fighter có thể gấp gọn lắp trực tiếp vào khoang bụng mà vẫn giữ biên độ gập eo linh hoạt.\nĐợt hàng Pre-order chính hãng Bandai Spirits đặt cọc trước 30% giữ slot, dự kiến phát hành quý I/2027.', false, NULL, '2026-12-09 11:00:00'),
+  ('40000000-0000-4000-8000-000000000075', 'MG 1/100 Gundam Vidar', 'mg-gundam-vidar', 'Iron-Blooded Orphans', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000028', 1690000.00, 1590000.00, 0, 0, 'PRE_ORDER', true, 480000.00, 30, 15, 'VAN_CHUYEN', '2027-01-25 00:00:00', false, 0, NULL, NULL, NULL, NULL, 'MG', '1/100', 'TRUNG_BINH', 19, 'PS, ABS', E'Burst Saber (kiếm liễu kèm 6 lưỡi dự phòng gắn hông) x1 bộ\nSúng ngắn Handgun x2 (giấu trong giáp váy trước)\nSúng trường Rifle x1\nHunter Edge (lưỡi dao bật từ mũi & gót chân) x1 bộ\nFigure phi công Gaelio Bauduin (1/100) x2 & Decal x1 bộ', E'Mẫu Master Grade 1/100 Gundam Vidar được mong chờ bậc nhất thuộc dòng Iron-Blooded Orphans, nâng cấp trực tiếp từ bộ khung xương Gundam Frame nổi tiếng của MG Barbatos.\nTái hiện đầy đủ cơ chế rút lưỡi kiếm Burst Saber, hệ thống súng ngắn giấu trong giáp hông và lưỡi dao Hunter Edge bật ra từ bàn chân.\nPhối màu xanh coban – đen – trắng sắc lạnh cùng các xi-lanh thủy lực chuyển động liên động tại khớp vai và chân.\nLô hàng đang trên đường vận chuyển quốc tế về kho Nhựa Store, mở nhận cọc giữ slot 30%.', false, NULL, '2026-12-09 11:05:00'),
+  ('40000000-0000-4000-8000-000000000076', 'HG 1/144 Mighty Strike Freedom Gundam', 'hg-mighty-strike-freedom-gundam', 'Gundam SEED Freedom', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000028', 760000.00, 720000.00, 0, 0, 'PRE_ORDER', true, 220000.00, 30, 29, 'HANG_VE_KHO', '2026-12-20 00:00:00', false, 0, NULL, NULL, NULL, NULL, 'HG', '1/144', 'DE', 14, 'PS, PE', E'Phi cơ hỗ trợ Proud Defender (gắn thành đôi cánh trắng vàng) x1\nThanh katana Futsunomitama (xử lý bề mặt 2 sắc độ) x1\nBeam Rifle x2 & Beam Saber x2\nKhiên Beam Shield hiệu ứng trong suốt x1\nPart đầu thay thế mở pháo trán Disruptor & Sticker 3D metallic x1 bộ', E'Chiến cơ tối thượng của Kira Yamato trong phim điện ảnh Mobile Suit Gundam SEED Freedom, thuộc dòng HGCE trang bị hệ thống khớp SEED Action System siêu linh hoạt.\nĐi kèm phi cơ Proud Defender ghép lưng thành đôi cánh trắng – vàng lộng lẫy cùng 8 tấm giáp cánh trượt mở phô diễn decal kim loại 3D rực rỡ.\nThanh kiếm nhật Futsunomitama có lưỡi bóng sắc nét và part đầu thay thế tái hiện khẩu pháo trán Disruptor.\nLô Pre-order đợt 1 đã về kho Nhựa Store và mở cửa sổ tất toán 7 ngày cho khách đã đặt cọc.', false, NULL, '2026-12-09 11:10:00'),
+  ('40000000-0000-4000-8000-000000000077', 'Motor Nuclear MNP-XH08 Nezha 1/100', 'motor-nuclear-mnp-xh08-nezha', 'Legend of Star General', '20000000-0000-4000-8000-000000000004', '30000000-0000-4000-8000-000000000028', 2290000.00, 2150000.00, 0, 0, 'PRE_ORDER', true, 650000.00, 30, 12, 'DAT_NSX', '2027-04-10 00:00:00', false, 0, NULL, NULL, NULL, NULL, NULL, '1/100', 'KHO', 22, 'ABS, PS, POM, hợp kim', E'Khung xương hợp kim lắp sẵn (Alloy Inner Frame) x1\nHỏa Tiêm Thương & Càn Khôn Quyền x1 bộ\nHỗn Thiên Lăng (dải lụa cơ khí đa khớp uốn lượn) x1 bộ\nPhong Hỏa Luân & Vòng lửa sau lưng hiệu ứng trong suốt x1 bộ\nĐế trưng bày chuyên dụng & Decal nước x1 bộ', E'Siêu phẩm mới MNP-XH08 Nezha (Na Tra) thuộc vũ trụ Legend of Star General của Motor Nuclear, nổi bật với tông đỏ rực – vàng kim – trắng ngọc.\nTrang bị khung xương hợp kim kim loại chịu lực cao cùng bộ phụ kiện thần thoại đồ sộ gồm Hỏa Tiêm Thương, Hỗn Thiên Lăng đa khớp và Phong Hỏa Luân.\nCụm vòng lửa sau lưng đi kèm các part hiệu ứng trong suốt cho khả năng trưng bày bay lượn cực kỳ mãn nhãn.\nMở nhận cọc trước 30% giữ suất đợt sản xuất đầu tiên từ nhà máy.', false, NULL, '2026-12-09 11:15:00'),
+  ('40000000-0000-4000-8000-000000000078', 'Megami Device Buster Doll Gunner', 'megami-device-buster-doll-gunner', 'Megami Device', '20000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000029', 1390000.00, 1290000.00, 0, 0, 'PRE_ORDER', true, 390000.00, 30, 18, 'VAN_CHUYEN', '2027-02-28 00:00:00', false, 0, NULL, NULL, NULL, NULL, NULL, '1/1', 'TRUNG_BINH', 16, 'PS, ABS, POM, PVC', E'Thân máy thế hệ mới Machinika Block2-M x1\n3 khuôn mặt in sẵn (tampo-printed) biểu cảm sinh động x1 bộ\nCặp súng năng lượng & bộ giáp chiến thuật Buster Doll Gunner x1 bộ\nTrang phục thường ngày (Cosplay Mode) & giáp vũ trang (Armed Mode) x1 bộ\nĐế trưng bày & Bàn tay thay thế x1 bộ', E'Mẫu Girlpla mở đầu thế hệ khung xương Machinika Block2-M hoàn toàn mới của Kotobukiya trong dòng Megami Device.\nCấu trúc lắp ráp trực quan hơn hẳn thế hệ cũ, giảm tối đa đường ghép nhựa và mở rộng biên độ khớp vai – hông tự nhiên như nhân vật anime.\nCho phép tùy biến nhanh giữa 4 cấu hình: thân trần, trang phục thủy thủ chiến thuật, giáp nhẹ và toàn giáp Gunner với cặp súng cỡ lớn.\nĐợt tái bản đang vận chuyển từ Nhật Bản về kho Nhựa Store, nhận cọc 30% giữ slot.', false, NULL, '2026-12-09 11:20:00'),
+  ('40000000-0000-4000-8000-000000000079', 'Kềm cắt mô hình Tamiya 74123 Sharp Pointed Side Cutter', 'kem-tamiya-74123', 'Modeling Tools', '20000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000030', 920000.00, 860000.00, 0, 0, 'PRE_ORDER', true, 260000.00, 30, 20, 'DAT_NSX', '2027-03-05 00:00:00', false, 0, NULL, NULL, NULL, NULL, NULL, 'N/A', 'DE', 12, 'Thép hợp kim cao cấp, cao su chống trượt', E'Kềm cắt mô hình cao cấp Tamiya 74123 (Modeler''s Side Cutter Alpha / Sharp Pointed) x1\nVỏ bảo vệ mũi kềm chính hãng x1\nBao bì vỉ niêm phong Tamiya Nhật Bản x1', E'Mẫu kềm cắt mô hình phân khúc cao cấp (mã 74123) trứ danh của Tamiya Nhật Bản, được giới chơi Gunpla chuyên nghiệp tin dùng cho bước cắt sát part (flush cut).\nLưỡi kềm thép tôi siêu mỏng và sắc ngọt giúp cắt rời chi tiết khỏi runner êm tay, hạn chế tối đa vết trắng nhựa (stress mark) và tiết kiệm thời gian chà nhám.\nMũi kềm thon nhọn dễ dàng luồn lách vào các khe runner hẹp của dòng RG/MG; tay cầm bọc cao su nhám chống trượt thoải mái khi lắp nhiều giờ liền.\nMở đặt trước lô nhập chính hãng Nhật Bản, cọc 30% giữ giá ưu đãi.', false, NULL, '2026-12-09 11:25:00')
 ON CONFLICT ("ma_san_pham") DO UPDATE SET
   "ten_san_pham" = EXCLUDED."ten_san_pham",
   "gia_niem_yet" = EXCLUDED."gia_niem_yet",
   "gia_khuyen_mai" = EXCLUDED."gia_khuyen_mai",
+  "trang_thai_hang" = EXCLUDED."trang_thai_hang",
+  "la_pre_order" = EXCLUDED."la_pre_order",
+  "tien_coc_pre_order" = EXCLUDED."tien_coc_pre_order",
+  "ty_le_coc_pre_order" = EXCLUDED."ty_le_coc_pre_order",
+  "so_slot_pre_order" = EXCLUDED."so_slot_pre_order",
+  "tien_do_pre_order" = EXCLUDED."tien_do_pre_order",
+  "ngay_phat_hanh_du_kien" = EXCLUDED."ngay_phat_hanh_du_kien",
   "la_blind_box" = EXCLUDED."la_blind_box",
   "so_hop_moi_full_box" = EXCLUDED."so_hop_moi_full_box",
   "gia_hop_le_niem_yet" = EXCLUDED."gia_hop_le_niem_yet",
@@ -465,7 +482,19 @@ INSERT INTO "hinh_anh_san_pham" ("ma_hinh_anh", "ma_san_pham", "duong_dan_anh", 
   ('60000000-0000-4000-8000-000000000298', '40000000-0000-4000-8000-000000000073', '/uploads/products/blokees-marvel-champion-class-06-spider-man/01-hop.jpg', 'ANH_HOP', 1, true),
   ('60000000-0000-4000-8000-000000000299', '40000000-0000-4000-8000-000000000073', '/uploads/products/blokees-marvel-champion-class-06-spider-man/02-mo-hinh.jpg', 'ANH_MO_HINH', 2, false),
   ('60000000-0000-4000-8000-000000000300', '40000000-0000-4000-8000-000000000073', '/uploads/products/blokees-marvel-champion-class-06-spider-man/03-mo-hinh.jpg', 'ANH_MO_HINH', 3, false),
-  ('60000000-0000-4000-8000-000000000301', '40000000-0000-4000-8000-000000000073', '/uploads/products/blokees-marvel-champion-class-06-spider-man/04-mo-hinh.jpg', 'ANH_MO_HINH', 4, false)
+  ('60000000-0000-4000-8000-000000000301', '40000000-0000-4000-8000-000000000073', '/uploads/products/blokees-marvel-champion-class-06-spider-man/04-mo-hinh.jpg', 'ANH_MO_HINH', 4, false),
+  ('60000000-0000-4000-8000-000000000302', '40000000-0000-4000-8000-000000000074', '/uploads/products/rg-rx-78-2-gundam-ver-2-0/01-hop.jpg', 'ANH_HOP', 1, true),
+  ('60000000-0000-4000-8000-000000000303', '40000000-0000-4000-8000-000000000074', '/uploads/products/rg-rx-78-2-gundam-ver-2-0/02-mo-hinh.jpg', 'ANH_MO_HINH', 2, false),
+  ('60000000-0000-4000-8000-000000000304', '40000000-0000-4000-8000-000000000075', '/uploads/products/mg-gundam-vidar/01-hop.jpg', 'ANH_HOP', 1, true),
+  ('60000000-0000-4000-8000-000000000305', '40000000-0000-4000-8000-000000000075', '/uploads/products/mg-gundam-vidar/02-mo-hinh.jpg', 'ANH_MO_HINH', 2, false),
+  ('60000000-0000-4000-8000-000000000306', '40000000-0000-4000-8000-000000000076', '/uploads/products/hg-mighty-strike-freedom-gundam/01-hop.jpg', 'ANH_HOP', 1, true),
+  ('60000000-0000-4000-8000-000000000307', '40000000-0000-4000-8000-000000000076', '/uploads/products/hg-mighty-strike-freedom-gundam/02-mo-hinh.jpg', 'ANH_MO_HINH', 2, false),
+  ('60000000-0000-4000-8000-000000000308', '40000000-0000-4000-8000-000000000077', '/uploads/products/motor-nuclear-mnp-xh08-nezha/01-hop.jpg', 'ANH_HOP', 1, true),
+  ('60000000-0000-4000-8000-000000000309', '40000000-0000-4000-8000-000000000077', '/uploads/products/motor-nuclear-mnp-xh08-nezha/02-mo-hinh.jpg', 'ANH_MO_HINH', 2, false),
+  ('60000000-0000-4000-8000-000000000310', '40000000-0000-4000-8000-000000000078', '/uploads/products/megami-device-buster-doll-gunner/01-hop.jpg', 'ANH_HOP', 1, true),
+  ('60000000-0000-4000-8000-000000000311', '40000000-0000-4000-8000-000000000078', '/uploads/products/megami-device-buster-doll-gunner/02-mo-hinh.jpg', 'ANH_MO_HINH', 2, false),
+  ('60000000-0000-4000-8000-000000000312', '40000000-0000-4000-8000-000000000079', '/uploads/products/kem-tamiya-74123/01-hop.jpg', 'ANH_HOP', 1, true),
+  ('60000000-0000-4000-8000-000000000313', '40000000-0000-4000-8000-000000000079', '/uploads/products/kem-tamiya-74123/02-mo-hinh.jpg', 'ANH_MO_HINH', 2, false)
 ON CONFLICT ("ma_hinh_anh") DO UPDATE SET
   "ma_san_pham" = EXCLUDED."ma_san_pham",
   "duong_dan_anh" = EXCLUDED."duong_dan_anh",
@@ -539,23 +568,147 @@ INSERT INTO "don_hang" (
     NULL, NULL,
     '[{"status":"CHO_THANH_TOAN","note":"Khởi tạo đơn đặt cọc Pre-order","at":"2026-11-28T02:15:00Z"},{"status":"DA_DAT_COC","note":"MoMo xác nhận đặt cọc 300.000đ & trừ 1 slot cọc","at":"2026-11-28T02:18:00Z"}]'::jsonb,
     'Đặt trước Frame Arms Girl Gourai Kai', '2026-11-28 02:15:00'
+  ),
+  (
+    '90000000-0000-4000-8000-000000000004', 'NS-20261122-004', '10000000-0000-4000-8000-000000000005', 'IN_STOCK', '50000000-0000-4000-8000-000000000004',
+    'Phạm Thị Thu Trinh', '0933000005', '125 Hai Bà Trưng', 'Phường Tân Định', 'TP. Hồ Chí Minh',
+    NULL, 955000.00, 0.00, 30000.00, 985000.00,
+    0.00, 0.00, 'MOMO', 'DA_THANH_TOAN', 'HOAN_THANH', 'GHN',
+    'GHN2026112204', '2026-11-24 14:20:00',
+    '[{"status":"CHO_THANH_TOAN","note":"Tạo đơn hàng MoMo","at":"2026-11-22T03:00:00Z"},{"status":"CHO_XAC_NHAN","note":"MoMo xác nhận thanh toán thành công","at":"2026-11-22T03:04:00Z"},{"status":"DANG_GIAO","note":"Bàn giao GHN (GHN2026112204)","at":"2026-11-23T08:30:00Z"},{"status":"HOAN_THANH","note":"GHN giao hàng thành công","at":"2026-11-24T14:20:00Z"}]'::jsonb,
+    'Bọc chống sốc kỹ hộp giúp mình', '2026-11-22 03:00:00'
+  ),
+  (
+    '90000000-0000-4000-8000-000000000005', 'NS-20261126-005', '10000000-0000-4000-8000-000000000006', 'IN_STOCK', '50000000-0000-4000-8000-000000000005',
+    'Thọ Bá Diệu Hiền', '0933000006', '210 Cách Mạng Tháng 8', 'Phường Võ Thị Sáu', 'TP. Hồ Chí Minh',
+    '70000000-0000-4000-8000-000000000003', 4409000.00, 30000.00, 30000.00, 4409000.00,
+    0.00, 0.00, 'MOMO', 'DA_THANH_TOAN', 'HOAN_THANH', 'GHN',
+    'GHN2026112605', '2026-11-28 16:45:00',
+    '[{"status":"CHO_THANH_TOAN","note":"Tạo đơn hàng MoMo","at":"2026-11-26T04:10:00Z"},{"status":"CHO_XAC_NHAN","note":"MoMo xác nhận thanh toán thành công","at":"2026-11-26T04:14:00Z"},{"status":"DANG_GIAO","note":"Bàn giao GHN (GHN2026112605)","at":"2026-11-27T09:00:00Z"},{"status":"HOAN_THANH","note":"GHN giao hàng thành công","at":"2026-11-28T16:45:00Z"}]'::jsonb,
+    'Giao buổi chiều sau 14h', '2026-11-26 04:10:00'
+  ),
+  (
+    '90000000-0000-4000-8000-000000000006', 'NS-20261129-006', '10000000-0000-4000-8000-000000000007', 'IN_STOCK', '50000000-0000-4000-8000-000000000006',
+    'Lê Thái Dương', '0933000007', '56 Phố Huế', 'Phường Hàng Bài', 'TP. Hà Nội',
+    NULL, 4290000.00, 0.00, 30000.00, 4320000.00,
+    0.00, 0.00, 'MOMO', 'DA_THANH_TOAN', 'HOAN_THANH', 'GHN',
+    'GHN2026112906', '2026-12-02 11:30:00',
+    '[{"status":"CHO_THANH_TOAN","note":"Tạo đơn hàng MoMo","at":"2026-11-29T05:00:00Z"},{"status":"CHO_XAC_NHAN","note":"MoMo xác nhận thanh toán thành công","at":"2026-11-29T05:03:00Z"},{"status":"DANG_GIAO","note":"Bàn giao GHN (GHN2026112906)","at":"2026-11-30T08:00:00Z"},{"status":"HOAN_THANH","note":"GHN giao hàng thành công","at":"2026-12-02T11:30:00Z"}]'::jsonb,
+    'Chèn góc cứng giữ nguyên hộp đẹp', '2026-11-29 05:00:00'
+  ),
+  (
+    '90000000-0000-4000-8000-000000000007', 'NS-20261202-007', '10000000-0000-4000-8000-000000000008', 'IN_STOCK', '50000000-0000-4000-8000-000000000007',
+    'Nguyễn Văn Tài', '0933000008', '79 Bạch Đằng', 'Phường Hải Châu', 'TP. Đà Nẵng',
+    NULL, 2965000.00, 0.00, 30000.00, 2995000.00,
+    0.00, 0.00, 'COD', 'DA_THANH_TOAN', 'HOAN_THANH', 'GHTK',
+    'GHTK2026120207', '2026-12-05 15:10:00',
+    '[{"status":"CHO_XAC_NHAN","note":"Đặt hàng COD thành công","at":"2026-12-02T07:20:00Z"},{"status":"DANG_GIAO","note":"Bàn giao GHTK (GHTK2026120207)","at":"2026-12-03T09:15:00Z"},{"status":"HOAN_THANH","note":"GHTK giao thành công & thu hộ COD","at":"2026-12-05T15:10:00Z"}]'::jsonb,
+    'Gọi điện trước 15 phút khi tới', '2026-12-02 07:20:00'
+  ),
+  (
+    '90000000-0000-4000-8000-000000000008', 'NS-20261204-008', '10000000-0000-4000-8000-000000000003', 'IN_STOCK', '50000000-0000-4000-8000-000000000001',
+    'Nguyễn Văn Lộc', '0912345678', '12 Nguyễn Huệ', 'Phường Bến Nghé', 'TP. Hồ Chí Minh',
+    '70000000-0000-4000-8000-000000000002', 8020000.00, 30000.00, 0.00, 7990000.00,
+    0.00, 0.00, 'MOMO', 'DA_THANH_TOAN', 'HOAN_THANH', 'GHN',
+    'GHN2026120408', '2026-12-06 10:00:00',
+    '[{"status":"CHO_THANH_TOAN","note":"Tạo đơn hàng MoMo","at":"2026-12-04T02:30:00Z"},{"status":"CHO_XAC_NHAN","note":"MoMo xác nhận thanh toán thành công","at":"2026-12-04T02:33:00Z"},{"status":"DANG_GIAO","note":"Bàn giao GHN (GHN2026120408)","at":"2026-12-04T15:00:00Z"},{"status":"HOAN_THANH","note":"GHN giao hàng thành công","at":"2026-12-06T10:00:00Z"}]'::jsonb,
+    'Đơn hàng sưu tầm hạng cao cấp', '2026-12-04 02:30:00'
+  ),
+  (
+    '90000000-0000-4000-8000-000000000009', 'NS-20261206-009', '10000000-0000-4000-8000-000000000004', 'IN_STOCK', '50000000-0000-4000-8000-000000000003',
+    'Hồ Ngọc Như Ý', '0987654321', '88 Lê Lợi', 'Phường Bến Thành', 'TP. Hồ Chí Minh',
+    NULL, 1454000.00, 0.00, 30000.00, 1484000.00,
+    0.00, 0.00, 'COD', 'DA_THANH_TOAN', 'HOAN_THANH', 'GHTK',
+    'GHTK2026120609', '2026-12-08 09:40:00',
+    '[{"status":"CHO_XAC_NHAN","note":"Đặt hàng COD thành công","at":"2026-12-06T06:00:00Z"},{"status":"DANG_GIAO","note":"Bàn giao GHTK (GHTK2026120609)","at":"2026-12-07T08:00:00Z"},{"status":"HOAN_THANH","note":"GHTK giao thành công & thu hộ COD","at":"2026-12-08T09:40:00Z"}]'::jsonb,
+    'Đơn bộ sưu tập Blokees Marvel & Transformers', '2026-12-06 06:00:00'
+  ),
+  (
+    '90000000-0000-4000-8000-000000000010', 'NS-20261208-010', '10000000-0000-4000-8000-000000000007', 'IN_STOCK', '50000000-0000-4000-8000-000000000006',
+    'Lê Thái Dương', '0933000007', '56 Phố Huế', 'Phường Hàng Bài', 'TP. Hà Nội',
+    NULL, 8960000.00, 0.00, 0.00, 8960000.00,
+    0.00, 0.00, 'MOMO', 'DA_THANH_TOAN', 'HOAN_THANH', 'GHN',
+    'GHN2026120810', '2026-12-09 13:30:00',
+    '[{"status":"CHO_THANH_TOAN","note":"Tạo đơn hàng MoMo","at":"2026-12-08T01:45:00Z"},{"status":"CHO_XAC_NHAN","note":"MoMo xác nhận thanh toán thành công","at":"2026-12-08T01:48:00Z"},{"status":"DANG_GIAO","note":"Bàn giao GHN (GHN2026120810)","at":"2026-12-08T10:00:00Z"},{"status":"HOAN_THANH","note":"GHN giao hàng thành công","at":"2026-12-09T13:30:00Z"}]'::jsonb,
+    'Gói thùng carton đôi cho PG Unleashed', '2026-12-08 01:45:00'
+  ),
+  (
+    '90000000-0000-4000-8000-000000000011', 'PO-20261209-011', '10000000-0000-4000-8000-000000000005', 'PRE_ORDER', '50000000-0000-4000-8000-000000000004',
+    'Phạm Thị Thu Trinh', '0933000005', '125 Hai Bà Trưng', 'Phường Tân Định', 'TP. Hồ Chí Minh',
+    NULL, 720000.00, 0.00, 30000.00, 750000.00,
+    220000.00, 530000.00, 'MOMO', 'DA_COC', 'CHO_TAT_TOAN', 'GHN',
+    NULL, NULL,
+    '[{"status":"CHO_THANH_TOAN","note":"Khởi tạo đơn đặt cọc Pre-order","at":"2026-12-05T04:00:00Z"},{"status":"DA_DAT_COC","note":"MoMo xác nhận đặt cọc 220.000đ & trừ 1 slot cọc","at":"2026-12-05T04:03:00Z"},{"status":"CHO_TAT_TOAN","note":"Hàng Pre-order đã về kho — mở hạn tất toán 7 ngày","at":"2026-12-09T08:00:00Z"}]'::jsonb,
+    'Đặt cọc HG 1/144 Mighty Strike Freedom Gundam', '2026-12-05 04:00:00'
   )
 ON CONFLICT ("ma_don_hang") DO NOTHING;
+
+UPDATE "don_hang"
+SET "han_tat_toan_pre_order" = '2026-12-17 23:59:59'
+WHERE "ma_don_hang" = '90000000-0000-4000-8000-000000000011'
+  AND "han_tat_toan_pre_order" IS NULL;
 
 INSERT INTO "chi_tiet_don_hang" ("ma_chi_tiet_don", "ma_don_hang", "ma_san_pham", "so_luong", "don_gia_snapshot", "thanh_tien") VALUES
   ('91000000-0000-4000-8000-000000000001', '90000000-0000-4000-8000-000000000001', '40000000-0000-4000-8000-000000000001', 1, 899000.00, 899000.00),
   ('91000000-0000-4000-8000-000000000002', '90000000-0000-4000-8000-000000000002', '40000000-0000-4000-8000-000000000022', 1, 399000.00, 399000.00),
-  ('91000000-0000-4000-8000-000000000003', '90000000-0000-4000-8000-000000000003', '40000000-0000-4000-8000-000000000004', 1, 1190000.00, 1190000.00)
+  ('91000000-0000-4000-8000-000000000003', '90000000-0000-4000-8000-000000000003', '40000000-0000-4000-8000-000000000004', 1, 1190000.00, 1190000.00),
+  ('91000000-0000-4000-8000-000000000004', '90000000-0000-4000-8000-000000000004', '40000000-0000-4000-8000-000000000002', 1, 495000.00, 495000.00),
+  ('91000000-0000-4000-8000-000000000005', '90000000-0000-4000-8000-000000000004', '40000000-0000-4000-8000-000000000019', 1, 310000.00, 310000.00),
+  ('91000000-0000-4000-8000-000000000006', '90000000-0000-4000-8000-000000000004', '40000000-0000-4000-8000-000000000006', 1, 150000.00, 150000.00),
+  ('91000000-0000-4000-8000-000000000007', '90000000-0000-4000-8000-000000000005', '40000000-0000-4000-8000-000000000001', 1, 899000.00, 899000.00),
+  ('91000000-0000-4000-8000-000000000008', '90000000-0000-4000-8000-000000000005', '40000000-0000-4000-8000-000000000003', 1, 1390000.00, 1390000.00),
+  ('91000000-0000-4000-8000-000000000009', '90000000-0000-4000-8000-000000000005', '40000000-0000-4000-8000-000000000028', 1, 930000.00, 930000.00),
+  ('91000000-0000-4000-8000-000000000010', '90000000-0000-4000-8000-000000000005', '40000000-0000-4000-8000-000000000029', 1, 1190000.00, 1190000.00),
+  ('91000000-0000-4000-8000-000000000011', '90000000-0000-4000-8000-000000000006', '40000000-0000-4000-8000-000000000007', 1, 1750000.00, 1750000.00),
+  ('91000000-0000-4000-8000-000000000012', '90000000-0000-4000-8000-000000000006', '40000000-0000-4000-8000-000000000008', 1, 1690000.00, 1690000.00),
+  ('91000000-0000-4000-8000-000000000013', '90000000-0000-4000-8000-000000000006', '40000000-0000-4000-8000-000000000009', 1, 850000.00, 850000.00),
+  ('91000000-0000-4000-8000-000000000014', '90000000-0000-4000-8000-000000000007', '40000000-0000-4000-8000-000000000011', 1, 1790000.00, 1790000.00),
+  ('91000000-0000-4000-8000-000000000015', '90000000-0000-4000-8000-000000000007', '40000000-0000-4000-8000-000000000020', 1, 465000.00, 465000.00),
+  ('91000000-0000-4000-8000-000000000016', '90000000-0000-4000-8000-000000000007', '40000000-0000-4000-8000-000000000030', 1, 710000.00, 710000.00),
+  ('91000000-0000-4000-8000-000000000017', '90000000-0000-4000-8000-000000000008', '40000000-0000-4000-8000-000000000035', 1, 2240000.00, 2240000.00),
+  ('91000000-0000-4000-8000-000000000018', '90000000-0000-4000-8000-000000000008', '40000000-0000-4000-8000-000000000037', 1, 2990000.00, 2990000.00),
+  ('91000000-0000-4000-8000-000000000019', '90000000-0000-4000-8000-000000000008', '40000000-0000-4000-8000-000000000014', 1, 2790000.00, 2790000.00),
+  ('91000000-0000-4000-8000-000000000020', '90000000-0000-4000-8000-000000000009', '40000000-0000-4000-8000-000000000016', 2, 149000.00, 298000.00),
+  ('91000000-0000-4000-8000-000000000021', '90000000-0000-4000-8000-000000000009', '40000000-0000-4000-8000-000000000069', 2, 149000.00, 298000.00),
+  ('91000000-0000-4000-8000-000000000022', '90000000-0000-4000-8000-000000000009', '40000000-0000-4000-8000-000000000071', 1, 429000.00, 429000.00),
+  ('91000000-0000-4000-8000-000000000023', '90000000-0000-4000-8000-000000000009', '40000000-0000-4000-8000-000000000073', 1, 429000.00, 429000.00),
+  ('91000000-0000-4000-8000-000000000024', '90000000-0000-4000-8000-000000000010', '40000000-0000-4000-8000-000000000038', 1, 5890000.00, 5890000.00),
+  ('91000000-0000-4000-8000-000000000025', '90000000-0000-4000-8000-000000000010', '40000000-0000-4000-8000-000000000033', 1, 1570000.00, 1570000.00),
+  ('91000000-0000-4000-8000-000000000026', '90000000-0000-4000-8000-000000000010', '40000000-0000-4000-8000-000000000036', 1, 1500000.00, 1500000.00),
+  ('91000000-0000-4000-8000-000000000027', '90000000-0000-4000-8000-000000000011', '40000000-0000-4000-8000-000000000076', 1, 720000.00, 720000.00)
 ON CONFLICT ("ma_chi_tiet_don") DO NOTHING;
 
 -- ----------------------------------------------------------------------------
--- 10. ĐÁNH GIÁ SẢN PHẨM & YÊU CẦU ĐỔI TRẢ (hợp lệ theo 2.5.6)
+-- 10. ĐÁNH GIÁ SẢN PHẨM (24 đánh giá gắn 1-1 với chi_tiet_don_hang HOAN_THANH) & YÊU CẦU ĐỔI TRẢ
 -- ----------------------------------------------------------------------------
 INSERT INTO "danh_gia_san_pham" (
   "ma_danh_gia", "ma_chi_tiet_don", "ma_nguoi_dung", "so_sao",
   "noi_dung_nhan_xet", "link_anh_thanh_pham", "trang_thai_duyet", "ngay_danh_gia"
 ) VALUES
-  ('92000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003', 5, 'Khớp chi tiết, màu sắc đẹp và lắp ráp rất vui.', '/uploads/products/rg-hi-nu-gundam/02-mo-hinh.jpg', 'DA_DUYET', '2026-11-24 09:00:00')
+  ('92000000-0000-4000-8000-000000000001', '91000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000003', 5, 'Khớp chi tiết, màu sắc đẹp và lắp ráp rất vui.', '/uploads/products/rg-hi-nu-gundam/02-mo-hinh.jpg', 'DA_DUYET', '2026-11-24 09:00:00'),
+  ('92000000-0000-4000-8000-000000000002', '91000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000005', 5, 'HG Aerial Rebuild lắp siêu mượt, không cần polycap mà khớp vẫn cực chắc. Tách màu đẹp, mới chơi ráp 2 tiếng là xong!', '/uploads/products/hg-aerial-rebuild/02-mo-hinh.jpg', 'DA_DUYET', '2026-11-25 10:15:00'),
+  ('92000000-0000-4000-8000-000000000003', '91000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000005', 5, 'RX-78-2 Revive đúng chuẩn bộ kit nhập môn quốc dân. Biên độ gập chân tay rộng, đóng gói chống sốc 4 góc hộp rất kỹ.', '/uploads/products/hg-rx-78-2-gundam-revive/02-mo-hinh.jpg', 'DA_DUYET', '2026-11-25 10:20:00'),
+  ('92000000-0000-4000-8000-000000000004', '91000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000005', 4, 'Action Base 5 nâng các mẫu 1/144 tạo dáng bay rất vững, chốt khóa răng cưa chắc chắn. Có nhiều đầu nối dự phòng.', '/uploads/products/action-base-5/02-mo-hinh.jpg', 'DA_DUYET', '2026-11-25 10:25:00'),
+  ('92000000-0000-4000-8000-000000000005', '91000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000006', 5, 'RG Hi-Nu xứng đáng top 1 dòng Real Grade! Cụm 6 Fin Funnel bung cánh chữ V quá đỉnh, mạ vàng champagne tách màu chuẩn không cần sơn.', '/uploads/products/rg-hi-nu-gundam/03-mo-hinh.jpg', 'DA_DUYET', '2026-11-29 09:30:00'),
+  ('92000000-0000-4000-8000-000000000006', '91000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000006', 5, 'MG Barbatos có bộ khung xương Gundam Frame cơ khí mê ly, các xi-lanh mạ bạc trượt theo khớp chân tay cực kỳ đã mắt.', '/uploads/products/mg-barbatos/02-mo-hinh.jpg', 'DA_DUYET', '2026-11-29 09:45:00'),
+  ('92000000-0000-4000-8000-000000000007', '91000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000006', 5, 'RG Nu Gundam đứng cực vững dù đeo nguyên cụm Funnel lệch vai. Kẻ lằn chìm xong trưng cạnh RG Sazabi hết nước chấm!', '/uploads/products/rg-nu-gundam/02-mo-hinh.jpg', 'DA_DUYET', '2026-11-30 14:00:00'),
+  ('92000000-0000-4000-8000-000000000008', '91000000-0000-4000-8000-000000000010', '10000000-0000-4000-8000-000000000006', 5, 'RG Sazabi to gần bằng MG cỡ nhỏ, các cửa Open Hatch mở giáp vai và chân nhìn cơ khí cực kỳ đã. Shop giao hàng siêu nhanh.', '/uploads/products/rg-sazabi/02-mo-hinh.jpg', 'DA_DUYET', '2026-11-30 14:15:00'),
+  ('92000000-0000-4000-8000-000000000009', '91000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000007', 5, 'Ao Bing khung hợp kim cầm nặng tay sướng thật sự. Con rồng Băng Long uốn lượn quanh mecha trưng trong tủ kính quá nổi bật.', '/uploads/products/motor-nuclear-mnp-xh03-ao-bing/02-mo-hinh.jpg', 'DA_DUYET', '2026-12-03 11:00:00'),
+  ('92000000-0000-4000-8000-000000000010', '91000000-0000-4000-8000-000000000012', '10000000-0000-4000-8000-000000000007', 5, 'Motor Nuclear Bai Qi đôi cánh sải rộng cực hầm hố, nhựa sắc bén, khớp kim loại chắc nịch không bị xệ cánh. Lưu ý cẩn thận các góc nhọn khi lắp.', '/uploads/products/motor-nuclear-mnp-xh01-bai-qi/02-mo-hinh.jpg', 'DA_DUYET', '2026-12-03 11:20:00'),
+  ('92000000-0000-4000-8000-000000000011', '91000000-0000-4000-8000-000000000013', '10000000-0000-4000-8000-000000000007', 4, 'SNAA Percival bản Deluxe tầm giá 850k mà có cả khung xương chi tiết lẫn áo choàng hiệu ứng quá hời. Một vài chốt hơi khít nhẹ cần mài xíu.', '/uploads/products/snaa-sc009-percival-deluxe/02-mo-hinh.webp', 'DA_DUYET', '2026-12-03 11:40:00'),
+  ('92000000-0000-4000-8000-000000000012', '91000000-0000-4000-8000-000000000014', '10000000-0000-4000-8000-000000000008', 5, 'HEMOXIAN Thor cao to cơ bắp, cây búa Mjolnir khổng lồ mà khớp tay vẫn nâng gọn. Đèn LED đầu và ngực sáng rất đẹp vào buổi tối.', '/uploads/products/hemoxian-thor-nzs-05-3/02-mo-hinh.jpg', 'DA_DUYET', '2026-12-06 08:30:00'),
+  ('92000000-0000-4000-8000-000000000013', '91000000-0000-4000-8000-000000000015', '10000000-0000-4000-8000-000000000008', 5, 'HG Calibarn phần Shell Unit cầu vồng in sẵn nhìn ngoài đời còn đẹp hơn ảnh, lại được tặng kèm sẵn đế nhỏ trong hộp. Rất đáng mua!', '/uploads/products/hg-gundam-calibarn/02-mo-hinh.jpg', 'DA_DUYET', '2026-12-06 08:45:00'),
+  ('92000000-0000-4000-8000-000000000014', '91000000-0000-4000-8000-000000000016', '10000000-0000-4000-8000-000000000008', 5, 'RG God Gundam biên độ khớp dẻo kinh khủng, tạo dáng khoanh tay, đá cao hay ngồi thiền đều cân được hết. Vòng hào quang phía sau rất rực rỡ.', '/uploads/products/rg-god-gundam/02-mo-hinh.webp', 'DA_DUYET', '2026-12-06 09:00:00'),
+  ('92000000-0000-4000-8000-000000000015', '91000000-0000-4000-8000-000000000017', '10000000-0000-4000-8000-000000000003', 5, 'MG Sazabi Ver.Ka là kiệt tác thực sự! Hộp siêu to, shop bọc 3 lớp xốp hơi góc hộp vuông đét không móp tẹo nào. Dán xong decal nước nhìn phê lắm.', '/uploads/products/mg-sazabi-ver-ka/02-mo-hinh.jpg', 'DA_DUYET', '2026-12-07 15:00:00'),
+  ('92000000-0000-4000-8000-000000000016', '91000000-0000-4000-8000-000000000018', '10000000-0000-4000-8000-000000000003', 5, 'MGEX Strike Freedom khung vàng 6 sắc độ lấp lánh không còn gì để chê. Lắp chậm rãi cả tuần tận hưởng từng tầng giáp, đáng đồng tiền bát gạo.', '/uploads/products/mgex-strike-freedom-gundam/02-mo-hinh.jpg', 'DA_DUYET', '2026-12-07 15:20:00'),
+  ('92000000-0000-4000-8000-000000000017', '91000000-0000-4000-8000-000000000019', '10000000-0000-4000-8000-000000000003', 5, 'Triệu Vân cưỡi Bạch Long cao 35cm chiếm trọn spotlight kệ trưng bày. Khung hợp kim chịu tải tốt, tư thế cầm thương xung trận quá uy phong.', '/uploads/products/motor-nuclear-mnp-xh05-zhao-yun-white-dragon/02-mo-hinh.jpg', 'DA_DUYET', '2026-12-07 15:35:00'),
+  ('92000000-0000-4000-8000-000000000018', '91000000-0000-4000-8000-000000000020', '10000000-0000-4000-8000-000000000004', 5, 'Mua 2 hộp lẻ Blokees Transformers GV02 về mở trúng Optimus với Grimlock siêu vui! Nhựa ABS mịn, lắp 10 phút xong không cần kềm.', '/uploads/products/blokees-transformers-galaxy-version-02-sos/02-mo-hinh.webp', 'DA_DUYET', '2026-12-08 18:00:00'),
+  ('92000000-0000-4000-8000-000000000019', '91000000-0000-4000-8000-000000000021', '10000000-0000-4000-8000-000000000004', 5, 'Blind Box Marvel GV05 hộp nguyên seal đẹp, in màu sắc nét cực kỳ. Trưng bàn làm việc rất xinh, chắc chắn sẽ mua thêm Full Box đợt sau.', '/uploads/products/blokees-marvel-galaxy-version-05/02-mo-hinh.jpg', 'DA_DUYET', '2026-12-08 18:10:00'),
+  ('92000000-0000-4000-8000-000000000020', '91000000-0000-4000-8000-000000000022', '10000000-0000-4000-8000-000000000004', 5, 'Iron Man MK85 bản Champion Class có sẵn đèn LED mắt và lò phản ứng ngực sáng rõ, màu sơn ánh kim đỏ vàng rất sang so với tầm giá hơn 400k.', '/uploads/products/blokees-marvel-champion-class-01-iron-man-mk85/02-mo-hinh.jpg', 'DA_DUYET', '2026-12-08 18:20:00'),
+  ('92000000-0000-4000-8000-000000000021', '91000000-0000-4000-8000-000000000023', '10000000-0000-4000-8000-000000000004', 4, 'Spider-Man Marvel Rivals khớp siêu dẻo, đi kèm nhiều dây tơ tạo dáng đu người rất cuốn. Đế đỡ hơi nhẹ nhẹ khi tạo dáng nghiêng nhưng vẫn ổn.', '/uploads/products/blokees-marvel-champion-class-06-spider-man/02-mo-hinh.jpg', 'DA_DUYET', '2026-12-08 18:30:00'),
+  ('92000000-0000-4000-8000-000000000022', '91000000-0000-4000-8000-000000000024', '10000000-0000-4000-8000-000000000007', 5, 'PG Unleashed 1/60 RX-78-2 xứng danh đỉnh cao Gunpla! Trải nghiệm lắp 5 lớp khung cơ khí với hơn 90 cửa Open Hatch và LED quá xuất sắc.', '/uploads/products/pg-unleashed-rx-78-2-gundam/02-mo-hinh.jpg', 'DA_DUYET', '2026-12-09 16:00:00'),
+  ('92000000-0000-4000-8000-000000000023', '91000000-0000-4000-8000-000000000025', '10000000-0000-4000-8000-000000000007', 5, 'MG Zeta Ver.Ka biến hình sang Waverider chắc chắn hơn hẳn bản 2.0 cũ, tỉ lệ đứng dáng cực chuẩn anime. Đang chờ Admin duyệt ảnh khoe thành phẩm.', '/uploads/products/mg-zeta-gundam-ver-ka/02-mo-hinh.jpg', 'CHO_DUYET', '2026-12-09 16:15:00'),
+  ('92000000-0000-4000-8000-000000000024', '91000000-0000-4000-8000-000000000026', '10000000-0000-4000-8000-000000000007', 5, 'MG Wing Zero EW Ver.Ka đôi cánh thiên thần bung rộng đẹp mê hồn, chốt khóa tay giữ Twin Buster Rifle không hề bị xệ. Giao hàng nhanh!', '/uploads/products/mg-wing-gundam-zero-ew-ver-ka/02-mo-hinh.webp', 'CHO_DUYET', '2026-12-09 16:25:00')
 ON CONFLICT ("ma_danh_gia") DO NOTHING;
 
 INSERT INTO "yeu_cau_doi_tra" (

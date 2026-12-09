@@ -72,9 +72,6 @@ export default function ComparePage() {
     navigate('/checkout?mode=buy-now');
   };
 
-  // Xác định mốc chiều cao lớn nhất (tối thiểu 24 cm) để chia tỉ lệ cho biểu đồ cột
-  const maxH = Math.max(...items.map((i) => Number(i.chieu_cao_cm || 0)), 24);
-
   // Cấu hình các hàng thông số cần đối chiếu; lọc bỏ hàng giống nhau hoàn toàn khi bật `onlyDiff`
   const specRows = [
     { label: 'Thương hiệu', fn: (i) => i.ten_thuong_hieu || '—' },
@@ -146,43 +143,6 @@ export default function ComparePage() {
           </div>
         ) : (
           <>
-            {/* Visual Height Bar Chart */}
-            <section className="rounded-md border border-neutral-200 bg-neutral-50 p-4">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-xs font-black uppercase tracking-wider text-brand-navy">
-                  Biểu đồ đối chiếu chiều cao trực quan (cm)
-                </h2>
-                <span className="font-mono text-xs text-neutral-500">Thang đo tối đa: {maxH} cm</span>
-              </div>
-              <div className="flex h-40 items-end justify-around gap-6 border-b-2 border-brand-navy pt-4">
-                {items.map((item) => {
-                  const h = Number(item.chieu_cao_cm || 0);
-                  const pct = h > 0 ? Math.max(20, Math.round((h / maxH) * 100)) : 12;
-                  return (
-                    <div
-                      key={item.ma_san_pham}
-                      className="flex h-full max-w-[180px] flex-1 flex-col items-center justify-end"
-                    >
-                      <span className="mb-1.5 rounded border border-neutral-300 bg-white px-2 py-0.5 font-mono text-xs font-black text-brand-navy">
-                        {h > 0 ? `${h} cm` : 'N/A'}
-                      </span>
-                      <div
-                        className="w-16 rounded-t border-t-4 border-brand-orange bg-brand-navy sm:w-24"
-                        style={{ height: `${pct}%` }}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="mt-2.5 flex justify-around gap-6 text-center text-xs font-bold text-neutral-800">
-                {items.map((item) => (
-                  <div key={item.ma_san_pham} className="max-w-[180px] flex-1 truncate">
-                    {item.ten_san_pham}
-                  </div>
-                ))}
-              </div>
-            </section>
-
             {/* Spec Table */}
             <div className="overflow-x-auto rounded-md border border-neutral-200">
               <table className="w-full min-w-[640px] border-collapse text-left text-xs">

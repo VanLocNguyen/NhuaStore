@@ -61,7 +61,19 @@ export default function CheckoutPage() {
   const [momoCountdown, setMomoCountdown] = useState(20 * 60);
 
   // Chế độ BUY_NOW tuyệt đối không fallback sang cartItems để tránh đặt nhầm giỏ hàng
-  const items = mode === 'BUY_NOW' ? (buyNowItem ? [buyNowItem] : []) : cartItems;
+  const selectedParam = searchParams.get('selected') || '';
+  const selectedIds = useMemo(
+    () => selectedParam.split(',').map((s) => s.trim()).filter(Boolean),
+    [selectedParam]
+  );
+  const items = useMemo(() => {
+    if (mode === 'BUY_NOW') return buyNowItem ? [buyNowItem] : [];
+    if (selectedIds.length > 0) {
+      const idSet = new Set(selectedIds);
+      return cartItems.filter((i) => idSet.has(i.ma_san_pham));
+    }
+    return cartItems;
+  }, [mode, buyNowItem, cartItems, selectedIds]);
 
   // Tách danh sách sản phẩm thành nhóm hàng có sẵn (IN_STOCK) và đặt trước (PRE_ORDER)
   const inStockItems = useMemo(
@@ -268,13 +280,14 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
     try {
-      // Đóng gói payload; ở chế độ CART backend sẽ tự đọc danh sách sản phẩm trong DB giỏ hàng
+      // Đóng gói payload; ở chế độ CART backend sẽ đọc danh sách sản phẩm trong DB giỏ hàng (lọc theo selected_product_ids nếu có)
       const payload = {
         mode,
         items:
           mode === 'BUY_NOW'
             ? items.map((i) => ({ ma_san_pham: i.ma_san_pham, so_luong: Number(i.so_luong || 1) }))
             : [],
+        selected_product_ids: mode === 'CART' && selectedIds.length > 0 ? selectedIds : undefined,
         ma_dia_chi_giao: selectedAddressId,
         don_vi_van_chuyen: carrier,
         phuong_thuc_thanh_toan: paymentMethod,

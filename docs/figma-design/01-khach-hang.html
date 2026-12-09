@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Page 01 · Khách hàng (12 Màn hình) — Nhựa Store Figma Design</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: #1E293B;
+  color: #151D2A;
+  padding: 40px 48px 80px;
+}
+.canvas-header {
+  max-width: 1440px; margin: 0 auto 36px;
+  display: flex; align-items: center; justify-content: space-between;
+  background: #151D2A; color: #FFFFFF; padding: 20px 28px;
+  border-radius: 14px; border: 1px solid #334155;
+}
+.canvas-header h1 { font-size: 22px; font-weight: 900; letter-spacing: -0.02em; }
+.canvas-header h1 span { color: #CA743E; }
+.canvas-header p { font-size: 13px; color: #94A3B8; margin-top: 4px; }
+.canvas-nav { display: flex; gap: 10px; }
+.canvas-nav a {
+  padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 700;
+  text-decoration: none; color: #E2E8F0; background: #1F2B3D; border: 1px solid #334155;
+}
+.canvas-nav a.active { background: #CA743E; color: #FFFFFF; border-color: #CA743E; }
+
+.screens-stack { display: flex; flex-direction: column; gap: 56px; align-items: center; }
+
+.artboard-wrap { width: 1440px; }
+.artboard-label {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px; color: #E2E8F0;
+}
+.artboard-label .title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+.artboard-label .pill {
+  font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 6px;
+  background: #CA743E; color: #FFFFFF; font-family: monospace;
+}
+.artboard-label .route { font-size: 12px; color: #94A3B8; font-family: monospace; }
+
+.artboard {
+  width: 1440px; background: #F5F5F5; border-radius: 12px;
+  overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+  border: 1px solid #CBD5E1; position: relative;
+}
+
+/* Shared Website Components */
+.promo-bar {
+  background: #151D2A; color: #CBD5E1; font-size: 12px; padding: 8px 40px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.promo-bar strong { color: #CA743E; font-family: monospace; }
+
+.navbar {
+  background: #FFFFFF; border-bottom: 1px solid #E5E7EB;
+}
+.nav-top {
+  padding: 14px 40px; display: flex; align-items: center; justify-content: space-between; gap: 24px;
+}
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-box {
+  width: 40px; height: 40px; border-radius: 6px; background: #151D2A;
+  color: #CA743E; font-weight: 900; font-size: 16px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid #334155;
+}
+.logo-text { font-size: 17px; font-weight: 900; color: #151D2A; line-height: 1.1; }
+.logo-text span { color: #CA743E; }
+.logo-sub { font-size: 10px; color: #94A3B8; font-family: monospace; margin-top: 2px; }
+
+.search-bar {
+  flex: 1; max-width: 520px; display: flex; border: 1px solid #CBD5E1;
+  border-radius: 8px; overflow: hidden; background: #FFFFFF;
+}
+.search-bar .input { flex: 1; padding: 10px 14px; font-size: 12.5px; color: #94A3B8; }
+.search-bar .btn {
+  background: #151D2A; color: #FFFFFF; padding: 0 18px; font-size: 12px;
+  font-weight: 700; display: flex; align-items: center;
+}
+
+.nav-actions { display: flex; align-items: center; gap: 10px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 14px; border-radius: 6px; font-size: 12px; font-weight: 700;
+  border: 1px solid transparent;
+}
+.btn-navy { background: #151D2A; color: #FFFFFF; }
+.btn-orange { background: #CA743E; color: #FFFFFF; }
+.btn-red { background: #DC2626; color: #FFFFFF; }
+.btn-green { background: #059669; color: #FFFFFF; }
+.btn-outline { background: #FFFFFF; color: #151D2A; border-color: #CBD5E1; }
+.btn-outline-navy { background: #FFFFFF; color: #151D2A; border-color: #151D2A; }
+.btn-soft { background: #FDF4EE; color: #B3622F; border-color: #FDBA74; }
+.badge-count {
+  background: #FFFFFF; color: #151D2A; font-family: monospace; font-weight: 900;
+  font-size: 11px; padding: 1px 6px; border-radius: 999px;
+}
+.badge-count-red { background: #DC2626; color: #FFFFFF; }
+
+.nav-sub {
+  border-top: 1px solid #F1F5F9; padding: 0 40px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.nav-links { display: flex; align-items: center; gap: 22px; font-size: 12.5px; font-weight: 600; color: #475569; }
+.nav-links .cat-btn {
+  background: #151D2A; color: #FFFFFF; padding: 7px 12px; border-radius: 6px;
+  font-weight: 700; margin: 6px 0;
+}
+.nav-links .active { color: #151D2A; font-weight: 800; border-bottom: 2px solid #CA743E; padding: 11px 0; }
+.nav-right { display: flex; align-items: center; gap: 14px; font-size: 12px; font-weight: 600; color: #475569; }
+
+.page-body { padding: 28px 40px 44px; }
+.card {
+  background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px; padding: 18px;
+}
+.card-title { font-size: 15px; font-weight: 800; color: #151D2A; margin-bottom: 12px; }
+.muted { color: #64748B; font-size: 12px; }
+.mono { font-family: monospace; }
+.price { color: #DC2626; font-weight: 900; font-family: monospace; }
+.price-old { color: #94A3B8; text-decoration: line-through; font-family: monospace; font-size: 12px; }
+
+.tag {
+  display: inline-block; padding: 3px 8px; border-radius: 4px;
+  font-size: 10.5px; font-weight: 800; font-family: monospace;
+}
+.tag-navy { background: #151D2A; color: #FFFFFF; }
+.tag-orange { background: #CA743E; color: #FFFFFF; }
+.tag-red { background: #DC2626; color: #FFFFFF; }
+.tag-green { background: #D1FAE5; color: #065F46; }
+.tag-amber { background: #FEF3C7; color: #92400E; }
+.tag-blue { background: #DBEAFE; color: #1E40AF; }
+.tag-gray { background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; }
+
+.grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+
+.img-placeholder {
+  background: linear-gradient(135deg, #F8FAFC 0%, #E2E8F0 100%);
+  border: 1px dashed #CBD5E1; border-radius: 8px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: #64748B; font-size: 11px; font-weight: 700; text-align: center; padding: 12px;
+}
+
+.product-card {
+  background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 10px;
+  overflow: hidden; display: flex; flex-direction: column;
+}
+.product-card .stage {
+  height: 175px; background: #F8FAFC; border-bottom: 1px solid #F1F5F9;
+  position: relative; display: flex; align-items: center; justify-content: center;
+  color: #64748B; font-size: 12px; font-weight: 700;
+}
+.product-card .stage .badges {
+  position: absolute; top: 10px; left: 10px; display: flex; gap: 6px;
+}
+.product-card .stage .heart {
+  position: absolute; top: 10px; right: 10px; width: 28px; height: 28px;
+  border-radius: 999px; background: #FFFFFF; border: 1px solid #E2E8F0;
+  display: flex; align-items: center; justify-content: center; font-size: 13px; color: #64748B;
+}
+.product-card .info { padding: 14px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.product-card .meta { display: flex; justify-content: space-between; font-size: 11px; color: #64748B; font-family: monospace; }
+.product-card .name { font-size: 13.5px; font-weight: 800; color: #151D2A; line-height: 1.35; min-height: 36px; }
+.product-card .actions { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding-top: 8px; }
+.product-card .actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+.table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.table th {
+  text-align: left; padding: 10px 12px; background: #F8FAFC;
+  border-bottom: 1px solid #E2E8F0; color: #475569; font-weight: 700; font-size: 11.5px;
+}
+.table td { padding: 11px 12px; border-bottom: 1px solid #F1F5F9; color: #151D2A; vertical-align: middle; }
+
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label { font-size: 11.5px; font-weight: 700; color: #334155; }
+.field .input-box {
+  background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 6px;
+  padding: 9px 12px; font-size: 12.5px; color: #151D2A;
+}
+
+.tabs { display: flex; gap: 8px; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px; margin-bottom: 20px; }
+.tab {
+  padding: 8px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 700;
+  background: #FFFFFF; border: 1px solid #E2E8F0; color: #475569;
+}
+.tab.active { background: #151D2A; color: #FFFFFF; border-color: #151D2A; }
+
+.footer {
+  background: #151D2A; color: #CBD5E1; padding: 32px 40px 20px; font-size: 12px;
+}
+.footer-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-bottom: 20px; }
+.footer h4 { color: #FFFFFF; font-size: 13px; font-weight: 800; margin-bottom: 10px; }
+.footer p, .footer li { color: #94A3B8; line-height: 1.7; list-style: none; }
+.footer-bottom { border-top: 1px solid rgba(255,255,255,0.1); padding-top: 14px; text-align: center; color: #64748B; font-size: 11.5px; }
+
+.zalo-float {
+  position: absolute; bottom: 20px; right: 24px;
+  background: #0068FF; color: #FFFFFF; padding: 10px 18px;
+  border-radius: 999px; font-size: 12px; font-weight: 800;
+  box-shadow: 0 8px 20px rgba(0,104,255,0.35);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+</style>
+</head>
+<body>
+  <div class="canvas-header">
+    <div>
+      <h1>NHỰA <span>STORE</span> — Page 01 · Khách hàng (12 Màn hình)</h1>
+      <p>Toàn bộ giao diện mua sắm, so sánh, giỏ hàng, thanh toán MoMo/COD OTP, tài khoản 4 hạng và tư vấn Zalo OA.</p>
+    </div>
+    <div class="canvas-nav">
+      <a href="index.html">Mục lục</a>
+      <a href="01-khach-hang.html" class="active">01 · Khách hàng (12)</a>
+      <a href="02-nhan-vien.html" class="">02 · Nhân viên (4)</a>
+      <a href="03-admin.html" class="">03 · Admin (5)</a>
+    </div>
+  </div>
+  <div class="screens-stack">
+    
+  <section class="artboard-wrap">
+    <div class="artboard-label">
+      <div class="title"><span class="pill">KH-01</span><span>Trang chủ — Hero, Flash Sale, Pre-order & Lọc sản phẩm</span></div>
+      <div class="route">/ · Desktop 1440px</div>
+    </div>
+    <div class="artboard">
+      
+    
+  <div class="promo-bar">
+    <span>Nhựa Store — Mô hình lắp ráp chính hãng · Nhập mã <strong>NHUANEWBIE5</strong> giảm 5% đơn đầu</span>
+    <span>Bảo hành part lỗi 7 ngày kèm Video Unboxing</span>
+  </div>
+  <header class="navbar">
+    <div class="nav-top">
+      <div class="logo">
+        <div class="logo-box">NS</div>
+        <div>
+          <div class="logo-text">NHỰA <span>STORE</span></div>
+          <div class="logo-sub">BUILD WITH PASSION • MODEL KIT</div>
+        </div>
+      </div>
+      <div class="search-bar">
+        <div class="input">Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Blokees Marvel...</div>
+        <div class="btn">Tìm kiếm</div>
+      </div>
+      <div class="nav-actions">
+        <span class="btn btn-outline">♥ Yêu thích <span class="badge-count badge-count-red">3</span></span>
+        <span class="btn btn-navy">🛒 Giỏ hàng <span class="badge-count">2</span></span>
+        <span class="btn btn-outline-navy">👤 Nguyễn Văn Lộc</span>
+      </div>
+    </div>
+    <div class="nav-sub">
+      <div class="nav-links">
+        <span class="cat-btn">☰ Danh mục ▾</span>
+        <span class="active">Trang chủ</span>
+        <span class="">Flash Sale</span>
+        <span class="">Pre-order</span>
+        <span class="">Tin tức</span>
+        <span class="">Cửa hàng &amp; Chính sách</span>
+      </div>
+      <div class="nav-right">
+        <span>⚖ So sánh (2/3)</span>
+        <span>📦 Đơn hàng</span>
+        
+      </div>
+    </div>
+  </header>
+    <div class="page-body" style="display:flex;flex-direction:column;gap:24px">
+      <div style="background:linear-gradient(120deg,#151D2A 0%,#1F2B3D 65%,#3B2418 100%);border-radius:14px;padding:34px 36px;color:#FFF;display:grid;grid-template-columns:1.35fr 1fr;gap:28px;align-items:center">
+        <div>
+          <span class="tag tag-orange">CHÍNH HÃNG BANDAI · MOTOR NUCLEAR · BLOKEES</span>
+          <h2 style="font-size:32px;font-weight:900;margin-top:12px;line-height:1.2">Kho Mô Hình Lắp Ráp <span style="color:#CA743E">70+ Mẫu</span> Chính Hãng</h2>
+          <p style="color:#CBD5E1;font-size:13.5px;margin-top:10px;line-height:1.6">Gunpla EG/HG/RG/MG/PG, Mecha Third-Party, 22 dòng Blokees Blind Box Marvel/Transformers/Ultraman. Đặt cọc Pre-order online, bảo hành runner 7 ngày.</p>
+          <div style="display:flex;gap:10px;margin-top:18px">
+            <span class="btn btn-orange" style="padding:10px 18px">⚡ Săn Flash Sale</span>
+            <span class="btn btn-outline" style="background:transparent;color:#FFF;border-color:#475569;padding:10px 18px">⏱ Xem Pre-order</span>
+          </div>
+        </div>
+        <div class="img-placeholder" style="height:210px;background:rgba(255,255,255,0.06);border-color:rgba(255,255,255,0.2);color:#CBD5E1">
+          [Banner Hero — RG 1/144 Hi-Nu Gundam &amp; Blokees Marvel]
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <span class="btn btn-navy">Tất cả (70)</span>
+          <span class="btn btn-outline">Gunpla</span>
+          <span class="btn btn-outline">Blokees &amp; Blind Box (22)</span>
+          <span class="btn btn-outline">Mecha Trung Quốc</span>
+          <span class="btn btn-outline">Pre-order</span>
+          <span class="btn btn-outline">Grade: RG / MG / PG ▾</span>
+          <span class="btn btn-outline">Scale: 1/144 · 1/100 ▾</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="btn btn-outline">Sắp xếp: Mới nhất ▾</span>
+          <span class="btn btn-soft">⊞ Lưới | ☰ Bảng Spec</span>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        
+  <div class="product-card">
+    <div class="stage">
+      <div class="badges">
+        <span class="tag tag-red">⚡ FLASH SALE</span>
+        <span class="tag tag-gray">RG</span>
+      </div>
+      <div class="heart">♡</div>
+      <span>[Ảnh hộp / mô hình]</span>
+    </div>
+    <div class="info">
+      <div class="meta"><span>Bandai Spirits</span><span>1/144</span></div>
+      <div class="name">RG 1/144 RX-93-ν2 Hi-Nu Gundam</div>
+      <div>
+        <span class="price" style="font-size:15px">1.150.000đ</span>
+        <span class="price-old" style="margin-left:6px">1.350.000đ</span>
+      </div>
+      <div class="muted" style="">Kho khả dụng: 12 hộp</div>
+      <div class="actions">
+        <span class="btn btn-navy" style="width:100%">⚡ Mua ngay</span>
+        <div class="actions-row">
+          <span class="btn btn-outline">+ Giỏ</span>
+          <span class="btn btn-outline">⚖ So sánh</span>
+        </div>
+      </div>
+    </div>
+  </div>
+        
+  <div class="product-card">
+    <div class="stage">
+      <div class="badges">
+        <span class="tag tag-navy">CÓ SẴN</span>
+        <span class="tag tag-gray">MG</span>
+      </div>
+      <div class="heart">♡</div>
+      <span>[Ảnh hộp / mô hình]</span>
+    </div>
+    <div class="info">
+      <div class="meta"><span>Bandai Spirits</span><span>1/100</span></div>
+      <div class="name">MG 1/100 Gundam Barbatos Lupus Rex</div>
+      <div>
+        <span class="price" style="font-size:15px">1.290.000đ</span>
+        <span class="price-old" style="margin-left:6px">1.420.000đ</span>
+      </div>
+      <div class="muted" style="">Kho khả dụng: 8 hộp</div>
+      <div class="actions">
+        <span class="btn btn-navy" style="width:100%">⚡ Mua ngay</span>
+        <div class="actions-row">
+          <span class="btn btn-outline">+ Giỏ</span>
+          <span class="btn btn-outline">⚖ So sánh</span>
+        </div>
+      </div>
+    </div>
+  </div>
+        
+  <div class="product-card">
+    <div class="stage">
+      <div class="badges">
+        <span class="tag tag-orange">⏱ PRE-ORDER</span>
+        
+      </div>
+      <div class="heart">♡</div>
+      <span>[Ảnh hộp / mô hình]</span>
+    </div>
+    <div class="info">
+      <div class="meta"><span>Motor Nuclear</span><span>1/72</span></div>
+      <div class="name">Motor Nuclear MNP-XH05 Triệu Vân & Bạch Long Mã</div>
+      <div>
+        <span class="price" style="font-size:15px">2.450.000đ</span>
+        
+      </div>
+      <div class="muted" style="color:#CA743E;font-weight:700">Cọc 500.000đ • Còn 14 slot</div>
+      <div class="actions">
+        <span class="btn btn-orange" style="width:100%">⏱ Đặt cọc ngay</span>
+        <div class="actions-row">
+          <span class="btn btn-outline">+ Giỏ</span>
+          <span class="btn btn-outline">⚖ So sánh</span>
+        </div>
+      </div>
+    </div>
+  </div>
+        
+  <div class="product-card">
+    <div class="stage">
+      <div class="badges">
+        <span class="tag tag-navy">CÓ SẴN</span>
+        
+      </div>
+      <div class="heart">♡</div>
+      <span>[Ảnh hộp / mô hình]</span>
+    </div>
+    <div class="info">
+      <div class="meta"><span>Blokees</span><span>Blind Box</span></div>
+      <div class="name">Blokees Marvel Infinity Saga Champion Class 01 Iron Man MK85</div>
+      <div>
+        <span class="price" style="font-size:15px">249.000đ</span>
+        <span class="price-old" style="margin-left:6px">290.000đ</span>
+      </div>
+      <div class="muted" style="">Kho khả dụng: 24 hộp</div>
+      <div class="actions">
+        <span class="btn btn-navy" style="width:100%">⚡ Mua ngay</span>
+        <div class="actions-row">
+          <span class="btn btn-outline">+ Giỏ</span>
+          <span class="btn btn-outline">⚖ So sánh</span>
+        </div>
+      </div>
+    </div>
+  </div>
+      </div>
+    </div>
+    
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <h4>NHỰA <span style="color:#CA743E">STORE</span></h4>
+        <p>Hệ thống TMĐT chuyên mô hình lắp ráp Gunpla, Mecha, Blokees Blind Box, dụng cụ và Pre-order chính hãng.</p>
+      </div>
+      <div>
+        <h4>Danh mục chính</h4>
+        <ul><li>Gunpla (EG, HG, RG, MG, PG)</li><li>Blokees &amp; Blind Box (22 mẫu)</li><li>Pre-order Cọc Online</li><li>Đế dựng &amp; Phụ kiện</li></ul>
+      </div>
+      <div>
+        <h4>Hỗ trợ &amp; Chính sách</h4>
+        <ul><li>Showroom, Hotline &amp; Bản đồ</li><li>Bảo hành Runner &amp; Đổi trả 7 ngày</li><li>Tra cứu đơn &amp; Tất toán Pre-order</li><li>4 Hạng thành viên &amp; Tích điểm</li></ul>
+      </div>
+      <div>
+        <h4>Tư vấn Builder 24/7</h4>
+        <p style="margin-bottom:10px">Cần tư vấn chọn kềm, sơn hoặc kiểm tra tiến độ hàng Pre-order?</p>
+        <span class="btn btn-orange">Chat Hỗ Trợ Qua Zalo</span>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Nhựa Store — Hệ thống Thương mại Điện tử Mô hình Lắp ráp Chính hãng.</div>
+  </footer>
+  <div class="zalo-float">💬 Tư vấn Zalo</div>
+  
+    </div>
+  </section>
+
+  <section class="artboard-wrap">
+    <div class="artboard-label">
+      <div class="title"><span class="pill">KH-02</span><span>Chi tiết sản phẩm — 4 Nhóm ảnh, Thông số, Kho 2 lớp & Đánh giá</span></div>
+      <div class="route">/san-pham/:slug · Desktop 1440px</div>
+    </div>
+    <div class="artboard">
+      
+    
+  <div class="promo-bar">
+    <span>Nhựa Store — Mô hình lắp ráp chính hãng · Nhập mã <strong>NHUANEWBIE5</strong> giảm 5% đơn đầu</span>
+    <span>Bảo hành part lỗi 7 ngày kèm Video Unboxing</span>
+  </div>
+  <header class="navbar">
+    <div class="nav-top">
+      <div class="logo">
+        <div class="logo-box">NS</div>
+        <div>
+          <div class="logo-text">NHỰA <span>STORE</span></div>
+          <div class="logo-sub">BUILD WITH PASSION • MODEL KIT</div>
+        </div>
+      </div>
+      <div class="search-bar">
+        <div class="input">Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Blokees Marvel...</div>
+        <div class="btn">Tìm kiếm</div>
+      </div>
+      <div class="nav-actions">
+        <span class="btn btn-outline">♥ Yêu thích <span class="badge-count badge-count-red">3</span></span>
+        <span class="btn btn-navy">🛒 Giỏ hàng <span class="badge-count">2</span></span>
+        <span class="btn btn-outline-navy">👤 Nguyễn Văn Lộc</span>
+      </div>
+    </div>
+    <div class="nav-sub">
+      <div class="nav-links">
+        <span class="cat-btn">☰ Danh mục ▾</span>
+        <span class="active">Trang chủ</span>
+        <span class="">Flash Sale</span>
+        <span class="">Pre-order</span>
+        <span class="">Tin tức</span>
+        <span class="">Cửa hàng &amp; Chính sách</span>
+      </div>
+      <div class="nav-right">
+        <span>⚖ So sánh (2/3)</span>
+        <span>📦 Đơn hàng</span>
+        
+      </div>
+    </div>
+  </header>
+    <div class="page-body" style="display:flex;flex-direction:column;gap:20px">
+      <div class="muted">Trang chủ / Gunpla / RG (1/144) / <strong style="color:#151D2A">RG 1/144 RX-93-ν2 Hi-Nu Gundam</strong></div>
+      <div style="display:grid;grid-template-columns:1.05fr 1fr;gap:24px">
+        <div class="card">
+          <div style="display:flex;gap:8px;margin-bottom:12px">
+            <span class="tag tag-navy">Ảnh hộp (1)</span>
+            <span class="tag tag-gray">Ảnh mô hình (4)</span>
+            <span class="tag tag-gray">Ảnh Runner (2)</span>
+            <span class="tag tag-gray">Ảnh Phụ kiện (1)</span>
+          </div>
+          <div class="img-placeholder" style="height:310px">[Ảnh chính sản phẩm — RG 1/144 Hi-Nu Gundam]</div>
+          <div class="grid-4" style="margin-top:12px">
+            <div class="img-placeholder" style="height:64px">Hộp</div>
+            <div class="img-placeholder" style="height:64px">Pose 1</div>
+            <div class="img-placeholder" style="height:64px">Runner</div>
+            <div class="img-placeholder" style="height:64px">Phụ kiện</div>
+          </div>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;gap:8px">
+            <span class="tag tag-red">⚡ FLASH SALE</span>
+            <span class="tag tag-gray">RG · 1/144</span>
+            <span class="tag tag-gray">Bandai Spirits</span>
+          </div>
+          <h2 style="font-size:22px;font-weight:900">RG 1/144 RX-93-ν2 Hi-Nu Gundam (Char's Counterattack)</h2>
+          <div style="background:#FDF4EE;border:1px solid #FDBA74;border-radius:10px;padding:14px;display:flex;align-items:baseline;gap:12px">
+            <span class="price" style="font-size:26px">1.150.000đ</span>
+            <span class="price-old" style="font-size:15px">1.350.000đ</span>
+            <span class="tag tag-red">-15%</span>
+          </div>
+          <div class="grid-2" style="font-size:12px;background:#F8FAFC;padding:12px;border-radius:8px;border:1px solid #E2E8F0">
+            <div><span class="muted">Kho khả dụng:</span> <strong>12 hộp</strong></div>
+            <div><span class="muted">Chiều cao:</span> <strong>15.5 cm</strong></div>
+            <div><span class="muted">Độ khó:</span> <strong>Trung bình</strong></div>
+            <div><span class="muted">Chất liệu:</span> <strong>PS, ABS, PP</strong></div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <span class="btn btn-outline">− &nbsp; 1 &nbsp; +</span>
+            <span class="btn btn-orange" style="flex:1;padding:11px">⚡ Mua ngay</span>
+            <span class="btn btn-navy" style="flex:1;padding:11px">🛒 Thêm vào giỏ</span>
+          </div>
+          <div style="display:flex;gap:8px">
+            <span class="btn btn-outline" style="flex:1">♡ Lưu yêu thích</span>
+            <span class="btn btn-outline" style="flex:1">⚖ Thêm so sánh</span>
+            <span class="btn btn-soft" style="flex:1">💬 Hỏi qua Zalo</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Đánh giá đã xác thực mua hàng (4.9 ★ · 18 đánh giá)</div>
+        <div class="grid-2">
+          <div style="background:#F8FAFC;padding:12px;border-radius:8px;border:1px solid #E2E8F0">
+            <div style="display:flex;justify-content:space-between;font-size:12px"><strong>Nguyễn Minh Quân</strong><span style="color:#F59E0B">★★★★★</span></div>
+            <p class="muted" style="margin-top:6px">Hộp nguyên seal, đóng gói chống sốc rất kỹ. Khung xương RG Hi-Nu cực kỳ chắc chắn!</p>
+          </div>
+          <div style="background:#F8FAFC;padding:12px;border-radius:8px;border:1px solid #E2E8F0">
+            <div style="display:flex;justify-content:space-between;font-size:12px"><strong>Trần Hoàng Nam</strong><span style="color:#F59E0B">★★★★★</span></div>
+            <p class="muted" style="margin-top:6px">Giao GHN 2 ngày tới, part sắc nét không gãy runner nào. Rất đáng tiền.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <h4>NHỰA <span style="color:#CA743E">STORE</span></h4>
+        <p>Hệ thống TMĐT chuyên mô hình lắp ráp Gunpla, Mecha, Blokees Blind Box, dụng cụ và Pre-order chính hãng.</p>
+      </div>
+      <div>
+        <h4>Danh mục chính</h4>
+        <ul><li>Gunpla (EG, HG, RG, MG, PG)</li><li>Blokees &amp; Blind Box (22 mẫu)</li><li>Pre-order Cọc Online</li><li>Đế dựng &amp; Phụ kiện</li></ul>
+      </div>
+      <div>
+        <h4>Hỗ trợ &amp; Chính sách</h4>
+        <ul><li>Showroom, Hotline &amp; Bản đồ</li><li>Bảo hành Runner &amp; Đổi trả 7 ngày</li><li>Tra cứu đơn &amp; Tất toán Pre-order</li><li>4 Hạng thành viên &amp; Tích điểm</li></ul>
+      </div>
+      <div>
+        <h4>Tư vấn Builder 24/7</h4>
+        <p style="margin-bottom:10px">Cần tư vấn chọn kềm, sơn hoặc kiểm tra tiến độ hàng Pre-order?</p>
+        <span class="btn btn-orange">Chat Hỗ Trợ Qua Zalo</span>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Nhựa Store — Hệ thống Thương mại Điện tử Mô hình Lắp ráp Chính hãng.</div>
+  </footer>
+  <div class="zalo-float">💬 Tư vấn Zalo</div>
+  
+    </div>
+  </section>
+
+  <section class="artboard-wrap">
+    <div class="artboard-label">
+      <div class="title"><span class="pill">KH-03</span><span>So sánh mô hình — Tối đa 3 sản phẩm & Biểu đồ chiều cao</span></div>
+      <div class="route">/so-sanh · Desktop 1440px</div>
+    </div>
+    <div class="artboard">
+      
+    
+  <div class="promo-bar">
+    <span>Nhựa Store — Mô hình lắp ráp chính hãng · Nhập mã <strong>NHUANEWBIE5</strong> giảm 5% đơn đầu</span>
+    <span>Bảo hành part lỗi 7 ngày kèm Video Unboxing</span>
+  </div>
+  <header class="navbar">
+    <div class="nav-top">
+      <div class="logo">
+        <div class="logo-box">NS</div>
+        <div>
+          <div class="logo-text">NHỰA <span>STORE</span></div>
+          <div class="logo-sub">BUILD WITH PASSION • MODEL KIT</div>
+        </div>
+      </div>
+      <div class="search-bar">
+        <div class="input">Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Blokees Marvel...</div>
+        <div class="btn">Tìm kiếm</div>
+      </div>
+      <div class="nav-actions">
+        <span class="btn btn-outline">♥ Yêu thích <span class="badge-count badge-count-red">3</span></span>
+        <span class="btn btn-navy">🛒 Giỏ hàng <span class="badge-count">2</span></span>
+        <span class="btn btn-outline-navy">👤 Nguyễn Văn Lộc</span>
+      </div>
+    </div>
+    <div class="nav-sub">
+      <div class="nav-links">
+        <span class="cat-btn">☰ Danh mục ▾</span>
+        <span class="active">Trang chủ</span>
+        <span class="">Flash Sale</span>
+        <span class="">Pre-order</span>
+        <span class="">Tin tức</span>
+        <span class="">Cửa hàng &amp; Chính sách</span>
+      </div>
+      <div class="nav-right">
+        <span>⚖ So sánh (2/3)</span>
+        <span>📦 Đơn hàng</span>
+        
+      </div>
+    </div>
+  </header>
+    <div class="page-body" style="display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h2 style="font-size:20px;font-weight:900">So sánh mô hình (2/3 sản phẩm)</h2>
+          <p class="muted">Đối chiếu thông số kỹ thuật, chiều cao thành phẩm, chất liệu và phụ kiện kèm theo.</p>
+        </div>
+        <span class="btn btn-soft">☑ Chỉ hiện điểm khác biệt</span>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <table class="table">
+          <thead>
+            <tr>
+              <th style="width:200px">Tiêu chí</th>
+              <th>RG 1/144 Hi-Nu Gundam</th>
+              <th>MG 1/100 Barbatos Lupus Rex</th>
+              <th style="color:#94A3B8">+ Chọn thêm sản phẩm thứ 3</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Giá bán</strong></td><td class="price">1.150.000đ</td><td class="price">1.290.000đ</td><td class="muted">—</td></tr>
+            <tr><td><strong>Thương hiệu / Grade</strong></td><td>Bandai Spirits · RG</td><td>Bandai Spirits · MG</td><td class="muted">—</td></tr>
+            <tr><td><strong>Tỉ lệ / Chiều cao</strong></td><td>1/144 · <strong>15.5 cm</strong> <div style="height:8px;width:62%;background:#CA743E;border-radius:4px;margin-top:4px"></div></td><td>1/100 · <strong>19.0 cm</strong> <div style="height:8px;width:82%;background:#151D2A;border-radius:4px;margin-top:4px"></div></td><td class="muted">—</td></tr>
+            <tr><td><strong>Độ khó / Chất liệu</strong></td><td>Trung bình · PS, ABS, PP</td><td>Khó · PS, ABS, Inner Frame</td><td class="muted">—</td></tr>
+            <tr><td><strong>Thao tác</strong></td><td><span class="btn btn-navy">Mua ngay</span></td><td><span class="btn btn-navy">Mua ngay</span></td><td><span class="btn btn-outline">+ Thêm mô hình</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <h4>NHỰA <span style="color:#CA743E">STORE</span></h4>
+        <p>Hệ thống TMĐT chuyên mô hình lắp ráp Gunpla, Mecha, Blokees Blind Box, dụng cụ và Pre-order chính hãng.</p>
+      </div>
+      <div>
+        <h4>Danh mục chính</h4>
+        <ul><li>Gunpla (EG, HG, RG, MG, PG)</li><li>Blokees &amp; Blind Box (22 mẫu)</li><li>Pre-order Cọc Online</li><li>Đế dựng &amp; Phụ kiện</li></ul>
+      </div>
+      <div>
+        <h4>Hỗ trợ &amp; Chính sách</h4>
+        <ul><li>Showroom, Hotline &amp; Bản đồ</li><li>Bảo hành Runner &amp; Đổi trả 7 ngày</li><li>Tra cứu đơn &amp; Tất toán Pre-order</li><li>4 Hạng thành viên &amp; Tích điểm</li></ul>
+      </div>
+      <div>
+        <h4>Tư vấn Builder 24/7</h4>
+        <p style="margin-bottom:10px">Cần tư vấn chọn kềm, sơn hoặc kiểm tra tiến độ hàng Pre-order?</p>
+        <span class="btn btn-orange">Chat Hỗ Trợ Qua Zalo</span>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Nhựa Store — Hệ thống Thương mại Điện tử Mô hình Lắp ráp Chính hãng.</div>
+  </footer>
+  <div class="zalo-float">💬 Tư vấn Zalo</div>
+  
+    </div>
+  </section>
+
+  <section class="artboard-wrap">
+    <div class="artboard-label">
+      <div class="title"><span class="pill">KH-04</span><span>Danh sách yêu thích (Wishlist)</span></div>
+      <div class="route">/yeu-thich · Desktop 1440px</div>
+    </div>
+    <div class="artboard">
+      
+    
+  <div class="promo-bar">
+    <span>Nhựa Store — Mô hình lắp ráp chính hãng · Nhập mã <strong>NHUANEWBIE5</strong> giảm 5% đơn đầu</span>
+    <span>Bảo hành part lỗi 7 ngày kèm Video Unboxing</span>
+  </div>
+  <header class="navbar">
+    <div class="nav-top">
+      <div class="logo">
+        <div class="logo-box">NS</div>
+        <div>
+          <div class="logo-text">NHỰA <span>STORE</span></div>
+          <div class="logo-sub">BUILD WITH PASSION • MODEL KIT</div>
+        </div>
+      </div>
+      <div class="search-bar">
+        <div class="input">Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Blokees Marvel...</div>
+        <div class="btn">Tìm kiếm</div>
+      </div>
+      <div class="nav-actions">
+        <span class="btn btn-outline">♥ Yêu thích <span class="badge-count badge-count-red">3</span></span>
+        <span class="btn btn-navy">🛒 Giỏ hàng <span class="badge-count">2</span></span>
+        <span class="btn btn-outline-navy">👤 Nguyễn Văn Lộc</span>
+      </div>
+    </div>
+    <div class="nav-sub">
+      <div class="nav-links">
+        <span class="cat-btn">☰ Danh mục ▾</span>
+        <span class="active">Trang chủ</span>
+        <span class="">Flash Sale</span>
+        <span class="">Pre-order</span>
+        <span class="">Tin tức</span>
+        <span class="">Cửa hàng &amp; Chính sách</span>
+      </div>
+      <div class="nav-right">
+        <span>⚖ So sánh (2/3)</span>
+        <span>📦 Đơn hàng</span>
+        
+      </div>
+    </div>
+  </header>
+    <div class="page-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+        <div>
+          <h2 style="font-size:20px;font-weight:900">Sản phẩm yêu thích (3)</h2>
+          <p class="muted">Lưu trữ đồng bộ theo tài khoản để theo dõi giá Flash Sale và tiến độ Pre-order.</p>
+        </div>
+        <span class="btn btn-outline">Tiếp tục mua sắm →</span>
+      </div>
+      <div class="grid-3">
+        
+  <div class="product-card">
+    <div class="stage">
+      <div class="badges">
+        <span class="tag tag-red">⚡ FLASH SALE</span>
+        <span class="tag tag-gray">RG</span>
+      </div>
+      <div class="heart">♡</div>
+      <span>[Ảnh hộp / mô hình]</span>
+    </div>
+    <div class="info">
+      <div class="meta"><span>Bandai Spirits</span><span>1/144</span></div>
+      <div class="name">RG 1/144 RX-93-ν2 Hi-Nu Gundam</div>
+      <div>
+        <span class="price" style="font-size:15px">1.150.000đ</span>
+        <span class="price-old" style="margin-left:6px">1.350.000đ</span>
+      </div>
+      <div class="muted" style="">Kho khả dụng: 12 hộp</div>
+      <div class="actions">
+        <span class="btn btn-navy" style="width:100%">⚡ Mua ngay</span>
+        <div class="actions-row">
+          <span class="btn btn-outline">+ Giỏ</span>
+          <span class="btn btn-outline">⚖ So sánh</span>
+        </div>
+      </div>
+    </div>
+  </div>
+        
+  <div class="product-card">
+    <div class="stage">
+      <div class="badges">
+        <span class="tag tag-orange">⏱ PRE-ORDER</span>
+        
+      </div>
+      <div class="heart">♡</div>
+      <span>[Ảnh hộp / mô hình]</span>
+    </div>
+    <div class="info">
+      <div class="meta"><span>Motor Nuclear</span><span>1/72</span></div>
+      <div class="name">Motor Nuclear MNP-XH05 Triệu Vân</div>
+      <div>
+        <span class="price" style="font-size:15px">2.450.000đ</span>
+        
+      </div>
+      <div class="muted" style="color:#CA743E;font-weight:700">Cọc 500.000đ • Còn 14 slot</div>
+      <div class="actions">
+        <span class="btn btn-orange" style="width:100%">⏱ Đặt cọc ngay</span>
+        <div class="actions-row">
+          <span class="btn btn-outline">+ Giỏ</span>
+          <span class="btn btn-outline">⚖ So sánh</span>
+        </div>
+      </div>
+    </div>
+  </div>
+        
+  <div class="product-card">
+    <div class="stage">
+      <div class="badges">
+        <span class="tag tag-navy">CÓ SẴN</span>
+        
+      </div>
+      <div class="heart">♡</div>
+      <span>[Ảnh hộp / mô hình]</span>
+    </div>
+    <div class="info">
+      <div class="meta"><span>Blokees</span><span>Blind Box</span></div>
+      <div class="name">Blokees Marvel Champion Class 06 Spider-Man</div>
+      <div>
+        <span class="price" style="font-size:15px">249.000đ</span>
+        <span class="price-old" style="margin-left:6px">290.000đ</span>
+      </div>
+      <div class="muted" style="">Kho khả dụng: 18 hộp</div>
+      <div class="actions">
+        <span class="btn btn-navy" style="width:100%">⚡ Mua ngay</span>
+        <div class="actions-row">
+          <span class="btn btn-outline">+ Giỏ</span>
+          <span class="btn btn-outline">⚖ So sánh</span>
+        </div>
+      </div>
+    </div>
+  </div>
+      </div>
+    </div>
+    
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <h4>NHỰA <span style="color:#CA743E">STORE</span></h4>
+        <p>Hệ thống TMĐT chuyên mô hình lắp ráp Gunpla, Mecha, Blokees Blind Box, dụng cụ và Pre-order chính hãng.</p>
+      </div>
+      <div>
+        <h4>Danh mục chính</h4>
+        <ul><li>Gunpla (EG, HG, RG, MG, PG)</li><li>Blokees &amp; Blind Box (22 mẫu)</li><li>Pre-order Cọc Online</li><li>Đế dựng &amp; Phụ kiện</li></ul>
+      </div>
+      <div>
+        <h4>Hỗ trợ &amp; Chính sách</h4>
+        <ul><li>Showroom, Hotline &amp; Bản đồ</li><li>Bảo hành Runner &amp; Đổi trả 7 ngày</li><li>Tra cứu đơn &amp; Tất toán Pre-order</li><li>4 Hạng thành viên &amp; Tích điểm</li></ul>
+      </div>
+      <div>
+        <h4>Tư vấn Builder 24/7</h4>
+        <p style="margin-bottom:10px">Cần tư vấn chọn kềm, sơn hoặc kiểm tra tiến độ hàng Pre-order?</p>
+        <span class="btn btn-orange">Chat Hỗ Trợ Qua Zalo</span>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Nhựa Store — Hệ thống Thương mại Điện tử Mô hình Lắp ráp Chính hãng.</div>
+  </footer>
+  <div class="zalo-float">💬 Tư vấn Zalo</div>
+  
+    </div>
+  </section>
+
+  <section class="artboard-wrap">
+    <div class="artboard-label">
+      <div class="title"><span class="pill">KH-05</span><span>Giỏ hàng — Đồng bộ LocalStorage & Tách nhóm Có sẵn / Pre-order</span></div>
+      <div class="route">/gio-hang · Desktop 1440px</div>
+    </div>
+    <div class="artboard">
+      
+    
+  <div class="promo-bar">
+    <span>Nhựa Store — Mô hình lắp ráp chính hãng · Nhập mã <strong>NHUANEWBIE5</strong> giảm 5% đơn đầu</span>
+    <span>Bảo hành part lỗi 7 ngày kèm Video Unboxing</span>
+  </div>
+  <header class="navbar">
+    <div class="nav-top">
+      <div class="logo">
+        <div class="logo-box">NS</div>
+        <div>
+          <div class="logo-text">NHỰA <span>STORE</span></div>
+          <div class="logo-sub">BUILD WITH PASSION • MODEL KIT</div>
+        </div>
+      </div>
+      <div class="search-bar">
+        <div class="input">Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Blokees Marvel...</div>
+        <div class="btn">Tìm kiếm</div>
+      </div>
+      <div class="nav-actions">
+        <span class="btn btn-outline">♥ Yêu thích <span class="badge-count badge-count-red">3</span></span>
+        <span class="btn btn-navy">🛒 Giỏ hàng <span class="badge-count">2</span></span>
+        <span class="btn btn-outline-navy">👤 Nguyễn Văn Lộc</span>
+      </div>
+    </div>
+    <div class="nav-sub">
+      <div class="nav-links">
+        <span class="cat-btn">☰ Danh mục ▾</span>
+        <span class="active">Trang chủ</span>
+        <span class="">Flash Sale</span>
+        <span class="">Pre-order</span>
+        <span class="">Tin tức</span>
+        <span class="">Cửa hàng &amp; Chính sách</span>
+      </div>
+      <div class="nav-right">
+        <span>⚖ So sánh (2/3)</span>
+        <span>📦 Đơn hàng</span>
+        
+      </div>
+    </div>
+  </header>
+    <div class="page-body" style="display:grid;grid-template-columns:1.6fr 1fr;gap:22px;align-items:start">
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="padding:14px 18px;border-bottom:1px solid #E2E8F0;display:flex;justify-content:space-between;align-items:center">
+          <strong style="font-size:15px">Giỏ hàng của bạn (2 sản phẩm)</strong>
+          <span class="muted">Tự động tách đơn IN_STOCK và PRE_ORDER khi thanh toán</span>
+        </div>
+        <table class="table">
+          <thead><tr><th>Sản phẩm</th><th>Loại</th><th>Đơn giá</th><th>Số lượng</th><th>Thành tiền</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>RG 1/144 RX-93-ν2 Hi-Nu Gundam</strong><div class="muted">Bandai Spirits · RG</div></td>
+              <td><span class="tag tag-navy">CÓ SẴN</span></td>
+              <td class="price">1.150.000đ</td>
+              <td><span class="btn btn-outline">− 1 +</span></td>
+              <td class="price">1.150.000đ</td>
+            </tr>
+            <tr>
+              <td><strong>Motor Nuclear MNP-XH05 Triệu Vân</strong><div class="muted">Cọc trước 500.000đ qua MoMo</div></td>
+              <td><span class="tag tag-orange">PRE-ORDER</span></td>
+              <td class="price">2.450.000đ</td>
+              <td><span class="btn btn-outline">− 1 +</span></td>
+              <td class="price">2.450.000đ</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">
+        <div class="card-title">Tóm tắt giỏ hàng</div>
+        <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">Tạm tính (2 sản phẩm):</span><strong>3.600.000đ</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">Tiền cọc Pre-order cần thanh toán:</span><strong style="color:#CA743E">500.000đ</strong></div>
+        <div style="border-top:1px solid #E2E8F0;padding-top:12px;display:flex;justify-content:space-between;font-size:16px"><strong>Tổng tạm tính</strong><span class="price">3.600.000đ</span></div>
+        <span class="btn btn-orange" style="width:100%;padding:12px">Tiến hành thanh toán →</span>
+      </div>
+    </div>
+    
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <h4>NHỰA <span style="color:#CA743E">STORE</span></h4>
+        <p>Hệ thống TMĐT chuyên mô hình lắp ráp Gunpla, Mecha, Blokees Blind Box, dụng cụ và Pre-order chính hãng.</p>
+      </div>
+      <div>
+        <h4>Danh mục chính</h4>
+        <ul><li>Gunpla (EG, HG, RG, MG, PG)</li><li>Blokees &amp; Blind Box (22 mẫu)</li><li>Pre-order Cọc Online</li><li>Đế dựng &amp; Phụ kiện</li></ul>
+      </div>
+      <div>
+        <h4>Hỗ trợ &amp; Chính sách</h4>
+        <ul><li>Showroom, Hotline &amp; Bản đồ</li><li>Bảo hành Runner &amp; Đổi trả 7 ngày</li><li>Tra cứu đơn &amp; Tất toán Pre-order</li><li>4 Hạng thành viên &amp; Tích điểm</li></ul>
+      </div>
+      <div>
+        <h4>Tư vấn Builder 24/7</h4>
+        <p style="margin-bottom:10px">Cần tư vấn chọn kềm, sơn hoặc kiểm tra tiến độ hàng Pre-order?</p>
+        <span class="btn btn-orange">Chat Hỗ Trợ Qua Zalo</span>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Nhựa Store — Hệ thống Thương mại Điện tử Mô hình Lắp ráp Chính hãng.</div>
+  </footer>
+  <div class="zalo-float">💬 Tư vấn Zalo</div>
+  
+    </div>
+  </section>
+
+  <section class="artboard-wrap">
+    <div class="artboard-label">
+      <div class="title"><span class="pill">KH-06</span><span>Thanh toán Checkout — Địa chỉ 2 cấp, GHN/GHTK, Voucher, COD OTP & MoMo</span></div>
+      <div class="route">/checkout · Desktop 1440px</div>
+    </div>
+    <div class="artboard">
+      
+    
+  <div class="promo-bar">
+    <span>Nhựa Store — Mô hình lắp ráp chính hãng · Nhập mã <strong>NHUANEWBIE5</strong> giảm 5% đơn đầu</span>
+    <span>Bảo hành part lỗi 7 ngày kèm Video Unboxing</span>
+  </div>
+  <header class="navbar">
+    <div class="nav-top">
+      <div class="logo">
+        <div class="logo-box">NS</div>
+        <div>
+          <div class="logo-text">NHỰA <span>STORE</span></div>
+          <div class="logo-sub">BUILD WITH PASSION • MODEL KIT</div>
+        </div>
+      </div>
+      <div class="search-bar">
+        <div class="input">Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Blokees Marvel...</div>
+        <div class="btn">Tìm kiếm</div>
+      </div>
+      <div class="nav-actions">
+        <span class="btn btn-outline">♥ Yêu thích <span class="badge-count badge-count-red">3</span></span>
+        <span class="btn btn-navy">🛒 Giỏ hàng <span class="badge-count">2</span></span>
+        <span class="btn btn-outline-navy">👤 Nguyễn Văn Lộc</span>
+      </div>
+    </div>
+    <div class="nav-sub">
+      <div class="nav-links">
+        <span class="cat-btn">☰ Danh mục ▾</span>
+        <span class="active">Trang chủ</span>
+        <span class="">Flash Sale</span>
+        <span class="">Pre-order</span>
+        <span class="">Tin tức</span>
+        <span class="">Cửa hàng &amp; Chính sách</span>
+      </div>
+      <div class="nav-right">
+        <span>⚖ So sánh (2/3)</span>
+        <span>📦 Đơn hàng</span>
+        
+      </div>
+    </div>
+  </header>
+    <div class="page-body" style="display:grid;grid-template-columns:1.5fr 1fr;gap:22px;align-items:start">
+      <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="card">
+          <div class="card-title">1. Địa chỉ giao hàng (Chuẩn 2 cấp)</div>
+          <div style="background:#FDF4EE;border:1px solid #CA743E;border-radius:8px;padding:12px;display:flex;justify-content:space-between;align-items:center">
+            <div>
+              <strong>Nguyễn Văn Lộc · 0945137403</strong> <span class="tag tag-orange" style="margin-left:6px">Mặc định</span>
+              <div class="muted" style="margin-top:4px">128 Nguyễn Huệ, Phường Bến Nghé, TP. Hồ Chí Minh</div>
+            </div>
+            <span class="btn btn-outline">Đổi địa chỉ</span>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">2. Đơn vị vận chuyển &amp; Phương thức thanh toán</div>
+          <div class="grid-2" style="margin-bottom:12px">
+            <div style="border:2px solid #151D2A;border-radius:8px;padding:12px"><strong>GHN Express</strong><div class="muted">Phí dự kiến: 30.000đ · 2-3 ngày</div></div>
+            <div style="border:1px solid #CBD5E1;border-radius:8px;padding:12px"><strong>GHTK</strong><div class="muted">Phí dự kiến: 28.000đ · 2-4 ngày</div></div>
+          </div>
+          <div class="grid-2">
+            <div style="border:2px solid #CA743E;background:#FDF4EE;border-radius:8px;padding:12px"><strong>Ví MoMo (QR / App)</strong><div class="muted">Giữ kho 20 phút · Bắt buộc cho Pre-order</div></div>
+            <div style="border:1px solid #CBD5E1;border-radius:8px;padding:12px"><strong>COD (Thanh toán khi nhận)</strong><div class="muted">Đơn &gt; 3.000.000đ yêu cầu OTP 6 số</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">
+        <div class="card-title">3. Mã giảm giá &amp; Xác nhận đơn</div>
+        <div style="display:flex;gap:8px">
+          <div class="field" style="flex:1"><div class="input-box mono">NHUANEWBIE5</div></div>
+          <span class="btn btn-navy">Áp dụng</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">Tiền hàng:</span><strong>1.150.000đ</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">Giảm giá Voucher (5%):</span><strong style="color:#059669">-57.500đ</strong></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px"><span class="muted">Phí vận chuyển (GHN):</span><strong>30.000đ</strong></div>
+        <div style="border-top:1px solid #E2E8F0;padding-top:12px;display:flex;justify-content:space-between;font-size:17px"><strong>Tổng thanh toán</strong><span class="price">1.122.500đ</span></div>
+        <span class="btn btn-orange" style="width:100%;padding:12px">Đặt hàng &amp; Thanh toán MoMo</span>
+      </div>
+    </div>
+    
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <h4>NHỰA <span style="color:#CA743E">STORE</span></h4>
+        <p>Hệ thống TMĐT chuyên mô hình lắp ráp Gunpla, Mecha, Blokees Blind Box, dụng cụ và Pre-order chính hãng.</p>
+      </div>
+      <div>
+        <h4>Danh mục chính</h4>
+        <ul><li>Gunpla (EG, HG, RG, MG, PG)</li><li>Blokees &amp; Blind Box (22 mẫu)</li><li>Pre-order Cọc Online</li><li>Đế dựng &amp; Phụ kiện</li></ul>
+      </div>
+      <div>
+        <h4>Hỗ trợ &amp; Chính sách</h4>
+        <ul><li>Showroom, Hotline &amp; Bản đồ</li><li>Bảo hành Runner &amp; Đổi trả 7 ngày</li><li>Tra cứu đơn &amp; Tất toán Pre-order</li><li>4 Hạng thành viên &amp; Tích điểm</li></ul>
+      </div>
+      <div>
+        <h4>Tư vấn Builder 24/7</h4>
+        <p style="margin-bottom:10px">Cần tư vấn chọn kềm, sơn hoặc kiểm tra tiến độ hàng Pre-order?</p>
+        <span class="btn btn-orange">Chat Hỗ Trợ Qua Zalo</span>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Nhựa Store — Hệ thống Thương mại Điện tử Mô hình Lắp ráp Chính hãng.</div>
+  </footer>
+  <div class="zalo-float">💬 Tư vấn Zalo</div>
+  
+    </div>
+  </section>
+
+  <section class="artboard-wrap">
+    <div class="artboard-label">
+      <div class="title"><span class="pill">KH-07</span><span>Kết quả thanh toán MoMo</span></div>
+      <div class="route">/checkout/result · Desktop 1440px</div>
+    </div>
+    <div class="artboard">
+      
+    
+  <div class="promo-bar">
+    <span>Nhựa Store — Mô hình lắp ráp chính hãng · Nhập mã <strong>NHUANEWBIE5</strong> giảm 5% đơn đầu</span>
+    <span>Bảo hành part lỗi 7 ngày kèm Video Unboxing</span>
+  </div>
+  <header class="navbar">
+    <div class="nav-top">
+      <div class="logo">
+        <div class="logo-box">NS</div>
+        <div>
+          <div class="logo-text">NHỰA <span>STORE</span></div>
+          <div class="logo-sub">BUILD WITH PASSION • MODEL KIT</div>
+        </div>
+      </div>
+      <div class="search-bar">
+        <div class="input">Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Blokees Marvel...</div>
+        <div class="btn">Tìm kiếm</div>
+      </div>
+      <div class="nav-actions">
+        <span class="btn btn-outline">♥ Yêu thích <span class="badge-count badge-count-red">3</span></span>
+        <span class="btn btn-navy">🛒 Giỏ hàng <span class="badge-count">2</span></span>
+        <span class="btn btn-outline-navy">👤 Nguyễn Văn Lộc</span>
+      </div>
+    </div>
+    <div class="nav-sub">
+      <div class="nav-links">
+        <span class="cat-btn">☰ Danh mục ▾</span>
+        <span class="active">Trang chủ</span>
+        <span class="">Flash Sale</span>
+        <span class="">Pre-order</span>
+        <span class="">Tin tức</span>
+        <span class="">Cửa hàng &amp; Chính sách</span>
+      </div>
+      <div class="nav-right">
+        <span>⚖ So sánh (2/3)</span>
+        <span>📦 Đơn hàng</span>
+        
+      </div>
+    </div>
+  </header>
+    <div class="page-body" style="display:flex;justify-content:center;padding:48px 40px">
+      <div class="card" style="width:560px;text-align:center;padding:34px;display:flex;flex-direction:column;gap:14px;align-items:center">
+        <div style="width:64px;height:64px;border-radius:999px;background:#D1FAE5;color:#059669;font-size:30px;font-weight:900;display:flex;align-items:center;justify-content:center">✓</div>
+        <h2 style="font-size:22px;font-weight:900">Thanh toán MoMo thành công!</h2>
+        <p class="muted">Đơn hàng <strong class="mono" style="color:#151D2A">NS-20261209-042</strong> đã được xác nhận thanh toán và chuyển sang hàng đợi xử lý của kho Nhựa Store.</p>
+        <div style="width:100%;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:14px;text-align:left;font-size:12.5px;display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;justify-content:space-between"><span class="muted">Mã giao dịch MoMo:</span><strong class="mono">4192837465</strong></div>
+          <div style="display:flex;justify-content:space-between"><span class="muted">Số tiền đã thanh toán:</span><strong class="price">1.122.500đ</strong></div>
+          <div style="display:flex;justify-content:space-between"><span class="muted">Trạng thái:</span><span class="tag tag-green">DA_THANH_TOAN</span></div>
+        </div>
+        <div style="display:flex;gap:10px;width:100%;margin-top:6px">
+          <span class="btn btn-navy" style="flex:1;padding:11px">Xem đơn hàng của tôi</span>
+          <span class="btn btn-outline" style="flex:1;padding:11px">Về trang chủ</span>
+        </div>
+      </div>
+    </div>
+    
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <h4>NHỰA <span style="color:#CA743E">STORE</span></h4>
+        <p>Hệ thống TMĐT chuyên mô hình lắp ráp Gunpla, Mecha, Blokees Blind Box, dụng cụ và Pre-order chính hãng.</p>
+      </div>
+      <div>
+        <h4>Danh mục chính</h4>
+        <ul><li>Gunpla (EG, HG, RG, MG, PG)</li><li>Blokees &amp; Blind Box (22 mẫu)</li><li>Pre-order Cọc Online</li><li>Đế dựng &amp; Phụ kiện</li></ul>
+      </div>
+      <div>
+        <h4>Hỗ trợ &amp; Chính sách</h4>
+        <ul><li>Showroom, Hotline &amp; Bản đồ</li><li>Bảo hành Runner &amp; Đổi trả 7 ngày</li><li>Tra cứu đơn &amp; Tất toán Pre-order</li><li>4 Hạng thành viên &amp; Tích điểm</li></ul>
+      </div>
+      <div>
+        <h4>Tư vấn Builder 24/7</h4>
+        <p style="margin-bottom:10px">Cần tư vấn chọn kềm, sơn hoặc kiểm tra tiến độ hàng Pre-order?</p>
+        <span class="btn btn-orange">Chat Hỗ Trợ Qua Zalo</span>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Nhựa Store — Hệ thống Thương mại Điện tử Mô hình Lắp ráp Chính hãng.</div>
+  </footer>
+  <div class="zalo-float">💬 Tư vấn Zalo</div>
+  
+    </div>
+  </section>
+
+  <section class="artboard-wrap">
+    <div class="artboard-label">
+      <div class="title"><span class="pill">KH-08</span><span>Đăng nhập · Đăng ký · Xác thực OTP 6 số · Quên mật khẩu</span></div>
+      <div class="route">/dang-nhap · Desktop 1440px</div>
+    </div>
+    <div class="artboard">
+      
+    
+  <div class="promo-bar">
+    <span>Nhựa Store — Mô hình lắp ráp chính hãng · Nhập mã <strong>NHUANEWBIE5</strong> giảm 5% đơn đầu</span>
+    <span>Bảo hành part lỗi 7 ngày kèm Video Unboxing</span>
+  </div>
+  <header class="navbar">
+    <div class="nav-top">
+      <div class="logo">
+        <div class="logo-box">NS</div>
+        <div>
+          <div class="logo-text">NHỰA <span>STORE</span></div>
+          <div class="logo-sub">BUILD WITH PASSION • MODEL KIT</div>
+        </div>
+      </div>
+      <div class="search-bar">
+        <div class="input">Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Blokees Marvel...</div>
+        <div class="btn">Tìm kiếm</div>
+      </div>
+      <div class="nav-actions">
+        <span class="btn btn-outline">♥ Yêu thích <span class="badge-count badge-count-red">3</span></span>
+        <span class="btn btn-navy">🛒 Giỏ hàng <span class="badge-count">2</span></span>
+        <span class="btn btn-outline-navy">👤 Nguyễn Văn Lộc</span>
+      </div>
+    </div>
+    <div class="nav-sub">
+      <div class="nav-links">
+        <span class="cat-btn">☰ Danh mục ▾</span>
+        <span class="">Trang chủ</span>
+        <span class="">Flash Sale</span>
+        <span class="">Pre-order</span>
+        <span class="">Tin tức</span>
+        <span class="">Cửa hàng &amp; Chính sách</span>
+      </div>
+      <div class="nav-right">
+        <span>⚖ So sánh (2/3)</span>
+        <span>📦 Đơn hàng</span>
+        
+      </div>
+    </div>
+  </header>
+    <div class="page-body" style="display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:1040px;margin:0 auto">
+      <div class="card" style="display:flex;flex-direction:column;gap:14px;padding:28px">
+        <div class="tabs" style="margin-bottom:4px">
+          <span class="tab active">Đăng nhập</span>
+          <span class="tab">Đăng ký</span>
+          <span class="tab">Quên mật khẩu</span>
+        </div>
+        <div class="field"><label>Email tài khoản *</label><div class="input-box">loc.nguyen@example.com</div></div>
+        <div class="field"><label>Mật khẩu *</label><div class="input-box">••••••••••••</div></div>
+        <div class="muted">Khóa tạm 15 phút nếu nhập sai quá 5 lần liên tiếp · JWT + Refresh Token SHA-256</div>
+        <span class="btn btn-navy" style="width:100%;padding:11px">Đăng nhập ngay</span>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:14px;padding:28px;background:#FDF4EE;border-color:#FDBA74">
+        <span class="tag tag-orange" style="width:fit-content">XÁC THỰC OTP EMAIL (5 PHÚT)</span>
+        <h3 style="font-size:18px;font-weight:900">Nhập mã OTP 6 số</h3>
+        <p class="muted">Mã xác thực đã được gửi tới <strong>loc.nguyen@example.com</strong>. Có thể gửi lại mã sau 60 giây.</p>
+        <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px">
+          <div class="input-box mono" style="text-align:center;font-weight:900;font-size:18px">4</div>
+          <div class="input-box mono" style="text-align:center;font-weight:900;font-size:18px">8</div>
+          <div class="input-box mono" style="text-align:center;font-weight:900;font-size:18px">2</div>
+          <div class="input-box mono" style="text-align:center;font-weight:900;font-size:18px">9</div>
+          <div class="input-box mono" style="text-align:center;font-weight:900;font-size:18px">1</div>
+          <div class="input-box mono" style="text-align:center;font-weight:900;font-size:18px">6</div>
+        </div>
+        <span class="btn btn-orange" style="width:100%;padding:11px">Xác thực &amp; Kích hoạt tài khoản</span>
+      </div>
+    </div>
+    
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <h4>NHỰA <span style="color:#CA743E">STORE</span></h4>
+        <p>Hệ thống TMĐT chuyên mô hình lắp ráp Gunpla, Mecha, Blokees Blind Box, dụng cụ và Pre-order chính hãng.</p>
+      </div>
+      <div>
+        <h4>Danh mục chính</h4>
+        <ul><li>Gunpla (EG, HG, RG, MG, PG)</li><li>Blokees &amp; Blind Box (22 mẫu)</li><li>Pre-order Cọc Online</li><li>Đế dựng &amp; Phụ kiện</li></ul>
+      </div>
+      <div>
+        <h4>Hỗ trợ &amp; Chính sách</h4>
+        <ul><li>Showroom, Hotline &amp; Bản đồ</li><li>Bảo hành Runner &amp; Đổi trả 7 ngày</li><li>Tra cứu đơn &amp; Tất toán Pre-order</li><li>4 Hạng thành viên &amp; Tích điểm</li></ul>
+      </div>
+      <div>
+        <h4>Tư vấn Builder 24/7</h4>
+        <p style="margin-bottom:10px">Cần tư vấn chọn kềm, sơn hoặc kiểm tra tiến độ hàng Pre-order?</p>
+        <span class="btn btn-orange">Chat Hỗ Trợ Qua Zalo</span>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Nhựa Store — Hệ thống Thương mại Điện tử Mô hình Lắp ráp Chính hãng.</div>
+  </footer>
+  <div class="zalo-float">💬 Tư vấn Zalo</div>
+  
+    </div>
+  </section>
+
+  <section class="artboard-wrap">
+    <div class="artboard-label">
+      <div class="title"><span class="pill">KH-09</span><span>Tài khoản khách hàng — 5 Tab (Hồ sơ, Sổ địa chỉ, Đơn hàng, Đổi trả 7 ngày, Đánh giá)</span></div>
+      <div class="route">/tai-khoan · Desktop 1440px</div>
+    </div>
+    <div class="artboard">
+      
+    
+  <div class="promo-bar">
+    <span>Nhựa Store — Mô hình lắp ráp chính hãng · Nhập mã <strong>NHUANEWBIE5</strong> giảm 5% đơn đầu</span>
+    <span>Bảo hành part lỗi 7 ngày kèm Video Unboxing</span>
+  </div>
+  <header class="navbar">
+    <div class="nav-top">
+      <div class="logo">
+        <div class="logo-box">NS</div>
+        <div>
+          <div class="logo-text">NHỰA <span>STORE</span></div>
+          <div class="logo-sub">BUILD WITH PASSION • MODEL KIT</div>
+        </div>
+      </div>
+      <div class="search-bar">
+        <div class="input">Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Blokees Marvel...</div>
+        <div class="btn">Tìm kiếm</div>
+      </div>
+      <div class="nav-actions">
+        <span class="btn btn-outline">♥ Yêu thích <span class="badge-count badge-count-red">3</span></span>
+        <span class="btn btn-navy">🛒 Giỏ hàng <span class="badge-count">2</span></span>
+        <span class="btn btn-outline-navy">👤 Nguyễn Văn Lộc</span>
+      </div>
+    </div>
+    <div class="nav-sub">
+      <div class="nav-links">
+        <span class="cat-btn">☰ Danh mục ▾</span>
+        <span class="">Trang chủ</span>
+        <span class="">Flash Sale</span>
+        <span class="">Pre-order</span>
+        <span class="">Tin tức</span>
+        <span class="">Cửa hàng &amp; Chính sách</span>
+      </div>
+      <div class="nav-right">
+        <span>⚖ So sánh (2/3)</span>
+        <span>📦 Đơn hàng</span>
+        
+      </div>
+    </div>
+  </header>
+    <div class="page-body">
+      <div class="card" style="background:#151D2A;color:#FFF;margin-bottom:18px;display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <span class="tag tag-orange">HẠNG MÊ NHỰA (≥ 3.000.000đ)</span>
+          <h2 style="font-size:20px;font-weight:900;margin-top:8px">Nguyễn Văn Lộc · loc.nguyen@example.com</h2>
+          <p style="color:#94A3B8;font-size:12.5px;margin-top:4px">Tổng chi tiêu: <strong style="color:#FFF">5.840.000đ</strong> · Điểm tích lũy: <strong style="color:#FDBA74">584 điểm</strong> (10.000đ = 1 điểm)</p>
+        </div>
+        <span class="btn btn-orange">Tiến độ lên Nghiện Nhựa: 58%</span>
+      </div>
+      <div class="tabs">
+        <span class="tab">Hồ sơ cá nhân</span>
+        <span class="tab">Sổ địa chỉ (2)</span>
+        <span class="tab active">Đơn hàng của tôi (4)</span>
+        <span class="tab">Đổi trả 7 ngày</span>
+        <span class="tab">Đánh giá sản phẩm</span>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <table class="table">
+          <thead><tr><th>Mã đơn</th><th>Loại</th><th>Tổng tiền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="mono"><strong>NS-20261209-042</strong></td>
+              <td><span class="tag tag-navy">IN_STOCK</span></td>
+              <td class="price">1.122.500đ</td>
+              <td><span class="tag tag-amber">CHO_THANH_TOAN</span></td>
+              <td><span class="btn btn-orange">Thanh toán lại MoMo</span> <span class="btn btn-outline">Hủy đơn</span></td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>NS-20261205-019</strong></td>
+              <td><span class="tag tag-orange">PRE_ORDER</span></td>
+              <td class="price">2.450.000đ</td>
+              <td><span class="tag tag-blue">CHO_TAT_TOAN</span></td>
+              <td><span class="btn btn-orange">Tất toán 1.950.000đ</span></td>
+            </tr>
+            <tr>
+              <td class="mono"><strong>NS-20261201-008</strong></td>
+              <td><span class="tag tag-navy">IN_STOCK</span></td>
+              <td class="price">1.290.000đ</td>
+              <td><span class="tag tag-green">HOAN_THANH</span></td>
+              <td><span class="btn btn-outline">Yêu cầu đổi trả (7 ngày)</span> <span class="btn btn-navy">Đánh giá ★</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <h4>NHỰA <span style="color:#CA743E">STORE</span></h4>
+        <p>Hệ thống TMĐT chuyên mô hình lắp ráp Gunpla, Mecha, Blokees Blind Box, dụng cụ và Pre-order chính hãng.</p>
+      </div>
+      <div>
+        <h4>Danh mục chính</h4>
+        <ul><li>Gunpla (EG, HG, RG, MG, PG)</li><li>Blokees &amp; Blind Box (22 mẫu)</li><li>Pre-order Cọc Online</li><li>Đế dựng &amp; Phụ kiện</li></ul>
+      </div>
+      <div>
+        <h4>Hỗ trợ &amp; Chính sách</h4>
+        <ul><li>Showroom, Hotline &amp; Bản đồ</li><li>Bảo hành Runner &amp; Đổi trả 7 ngày</li><li>Tra cứu đơn &amp; Tất toán Pre-order</li><li>4 Hạng thành viên &amp; Tích điểm</li></ul>
+      </div>
+      <div>
+        <h4>Tư vấn Builder 24/7</h4>
+        <p style="margin-bottom:10px">Cần tư vấn chọn kềm, sơn hoặc kiểm tra tiến độ hàng Pre-order?</p>
+        <span class="btn btn-orange">Chat Hỗ Trợ Qua Zalo</span>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Nhựa Store — Hệ thống Thương mại Điện tử Mô hình Lắp ráp Chính hãng.</div>
+  </footer>
+  <div class="zalo-float">💬 Tư vấn Zalo</div>
+  
+    </div>
+  </section>
+
+  <section class="artboard-wrap">
+    <div class="artboard-label">
+      <div class="title"><span class="pill">KH-10</span><span>Tin tức, Hướng dẫn lắp ráp & Sự kiện Workshop</span></div>
+      <div class="route">/tin-tuc · Desktop 1440px</div>
+    </div>
+    <div class="artboard">
+      
+    
+  <div class="promo-bar">
+    <span>Nhựa Store — Mô hình lắp ráp chính hãng · Nhập mã <strong>NHUANEWBIE5</strong> giảm 5% đơn đầu</span>
+    <span>Bảo hành part lỗi 7 ngày kèm Video Unboxing</span>
+  </div>
+  <header class="navbar">
+    <div class="nav-top">
+      <div class="logo">
+        <div class="logo-box">NS</div>
+        <div>
+          <div class="logo-text">NHỰA <span>STORE</span></div>
+          <div class="logo-sub">BUILD WITH PASSION • MODEL KIT</div>
+        </div>
+      </div>
+      <div class="search-bar">
+        <div class="input">Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Blokees Marvel...</div>
+        <div class="btn">Tìm kiếm</div>
+      </div>
+      <div class="nav-actions">
+        <span class="btn btn-outline">♥ Yêu thích <span class="badge-count badge-count-red">3</span></span>
+        <span class="btn btn-navy">🛒 Giỏ hàng <span class="badge-count">2</span></span>
+        <span class="btn btn-outline-navy">👤 Nguyễn Văn Lộc</span>
+      </div>
+    </div>
+    <div class="nav-sub">
+      <div class="nav-links">
+        <span class="cat-btn">☰ Danh mục ▾</span>
+        <span class="">Trang chủ</span>
+        <span class="">Flash Sale</span>
+        <span class="">Pre-order</span>
+        <span class="active">Tin tức</span>
+        <span class="">Cửa hàng &amp; Chính sách</span>
+      </div>
+      <div class="nav-right">
+        <span>⚖ So sánh (2/3)</span>
+        <span>📦 Đơn hàng</span>
+        
+      </div>
+    </div>
+  </header>
+    <div class="page-body">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px">
+        <h2 style="font-size:20px;font-weight:900">Tin tức &amp; Hướng dẫn Builder</h2>
+        <div style="display:flex;gap:8px">
+          <span class="btn btn-navy">Tất cả</span>
+          <span class="btn btn-outline">Tin mở bán</span>
+          <span class="btn btn-outline">Hướng dẫn ráp</span>
+          <span class="btn btn-outline">Sự kiện &amp; Workshop</span>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="img-placeholder" style="height:150px;border-radius:0">[Ảnh bìa Tin mở bán]</div>
+          <div style="padding:16px">
+            <span class="tag tag-orange">TIN_MO_BAN</span>
+            <h3 style="font-size:15px;font-weight:800;margin:8px 0">Mở Pre-order Blokees Marvel Infinity Saga Wave Mới</h3>
+            <p class="muted">Cập nhật lịch phát hành 22 mẫu Blokees Blind Box chính hãng tại Nhựa Store...</p>
+          </div>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="img-placeholder" style="height:150px;border-radius:0">[Ảnh bìa Hướng dẫn ráp]</div>
+          <div style="padding:16px">
+            <span class="tag tag-blue">HUONG_DAN_RAP</span>
+            <h3 style="font-size:15px;font-weight:800;margin:8px 0">Hướng dẫn cắt nhựa 2 nấc &amp; kẻ lằn chìm cho người mới</h3>
+            <p class="muted">Chọn kềm cắt 1 lưỡi, bút kẻ panel line và xử lý ghẻ nhựa sạch đẹp...</p>
+          </div>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div class="img-placeholder" style="height:150px;border-radius:0">[Ảnh bìa Workshop]</div>
+          <div style="padding:16px">
+            <span class="tag tag-green">SU_KIEN_WORKSHOP</span>
+            <h3 style="font-size:15px;font-weight:800;margin:8px 0">Offline Giao lưu Gunpla &amp; Trưng bày cuối tuần</h3>
+            <p class="muted">Đăng ký tham gia workshop ráp nhanh EG Gundam miễn phí tại showroom...</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <h4>NHỰA <span style="color:#CA743E">STORE</span></h4>
+        <p>Hệ thống TMĐT chuyên mô hình lắp ráp Gunpla, Mecha, Blokees Blind Box, dụng cụ và Pre-order chính hãng.</p>
+      </div>
+      <div>
+        <h4>Danh mục chính</h4>
+        <ul><li>Gunpla (EG, HG, RG, MG, PG)</li><li>Blokees &amp; Blind Box (22 mẫu)</li><li>Pre-order Cọc Online</li><li>Đế dựng &amp; Phụ kiện</li></ul>
+      </div>
+      <div>
+        <h4>Hỗ trợ &amp; Chính sách</h4>
+        <ul><li>Showroom, Hotline &amp; Bản đồ</li><li>Bảo hành Runner &amp; Đổi trả 7 ngày</li><li>Tra cứu đơn &amp; Tất toán Pre-order</li><li>4 Hạng thành viên &amp; Tích điểm</li></ul>
+      </div>
+      <div>
+        <h4>Tư vấn Builder 24/7</h4>
+        <p style="margin-bottom:10px">Cần tư vấn chọn kềm, sơn hoặc kiểm tra tiến độ hàng Pre-order?</p>
+        <span class="btn btn-orange">Chat Hỗ Trợ Qua Zalo</span>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Nhựa Store — Hệ thống Thương mại Điện tử Mô hình Lắp ráp Chính hãng.</div>
+  </footer>
+  <div class="zalo-float">💬 Tư vấn Zalo</div>
+  
+    </div>
+  </section>
+
+  <section class="artboard-wrap">
+    <div class="artboard-label">
+      <div class="title"><span class="pill">KH-11</span><span>Thông tin cửa hàng & Chính sách bảo hành / Pre-order</span></div>
+      <div class="route">/cua-hang · Desktop 1440px</div>
+    </div>
+    <div class="artboard">
+      
+    
+  <div class="promo-bar">
+    <span>Nhựa Store — Mô hình lắp ráp chính hãng · Nhập mã <strong>NHUANEWBIE5</strong> giảm 5% đơn đầu</span>
+    <span>Bảo hành part lỗi 7 ngày kèm Video Unboxing</span>
+  </div>
+  <header class="navbar">
+    <div class="nav-top">
+      <div class="logo">
+        <div class="logo-box">NS</div>
+        <div>
+          <div class="logo-text">NHỰA <span>STORE</span></div>
+          <div class="logo-sub">BUILD WITH PASSION • MODEL KIT</div>
+        </div>
+      </div>
+      <div class="search-bar">
+        <div class="input">Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Blokees Marvel...</div>
+        <div class="btn">Tìm kiếm</div>
+      </div>
+      <div class="nav-actions">
+        <span class="btn btn-outline">♥ Yêu thích <span class="badge-count badge-count-red">3</span></span>
+        <span class="btn btn-navy">🛒 Giỏ hàng <span class="badge-count">2</span></span>
+        <span class="btn btn-outline-navy">👤 Nguyễn Văn Lộc</span>
+      </div>
+    </div>
+    <div class="nav-sub">
+      <div class="nav-links">
+        <span class="cat-btn">☰ Danh mục ▾</span>
+        <span class="">Trang chủ</span>
+        <span class="">Flash Sale</span>
+        <span class="">Pre-order</span>
+        <span class="">Tin tức</span>
+        <span class="active">Cửa hàng &amp; Chính sách</span>
+      </div>
+      <div class="nav-right">
+        <span>⚖ So sánh (2/3)</span>
+        <span>📦 Đơn hàng</span>
+        
+      </div>
+    </div>
+  </header>
+    <div class="page-body grid-2">
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">
+        <div class="card-title">Showroom Nhựa Store</div>
+        <p style="font-size:13px"><strong>Địa chỉ:</strong> 128 Nguyễn Huệ, Phường Bến Nghé, TP. Hồ Chí Minh</p>
+        <p style="font-size:13px"><strong>Hotline / Zalo OA:</strong> 0945 137 403 (09:00 – 21:00 hàng ngày)</p>
+        <p style="font-size:13px"><strong>Email:</strong> support@nhuastore.vn</p>
+        <div class="img-placeholder" style="height:180px">[Bản đồ vị trí Showroom Nhựa Store]</div>
+      </div>
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <div class="card-title">Chính sách cốt lõi tại Nhựa Store</div>
+        <div style="background:#F8FAFC;padding:12px;border-radius:8px;border:1px solid #E2E8F0">
+          <strong>1. Bảo hành Runner gãy &amp; Đổi trả 7 ngày</strong>
+          <p class="muted" style="margin-top:4px">Hỗ trợ đổi kit mới hoặc hoàn tiền MoMo trong 7 ngày từ lúc nhận hàng. Bắt buộc có Video Unboxing liền mạch từ lúc nguyên seal.</p>
+        </div>
+        <div style="background:#F8FAFC;padding:12px;border-radius:8px;border:1px solid #E2E8F0">
+          <strong>2. Đặt cọc Pre-order &amp; Tất toán 7 ngày</strong>
+          <p class="muted" style="margin-top:4px">Đặt cọc online qua MoMo để giữ slot. Khi hàng về kho, hệ thống gửi email nhắc tất toán trong 7 ngày.</p>
+        </div>
+        <div style="background:#F8FAFC;padding:12px;border-radius:8px;border:1px solid #E2E8F0">
+          <strong>3. Đóng gói chống sốc &amp; Hạng thành viên</strong>
+          <p class="muted" style="margin-top:4px">Bọc xốp hơi 3 lớp chống móp hộp. Tích lũy 10.000đ = 1 điểm qua 4 hạng: Newbie → Mê Nhựa → Nghiện Nhựa → Trùm Nhựa.</p>
+        </div>
+      </div>
+    </div>
+    
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <h4>NHỰA <span style="color:#CA743E">STORE</span></h4>
+        <p>Hệ thống TMĐT chuyên mô hình lắp ráp Gunpla, Mecha, Blokees Blind Box, dụng cụ và Pre-order chính hãng.</p>
+      </div>
+      <div>
+        <h4>Danh mục chính</h4>
+        <ul><li>Gunpla (EG, HG, RG, MG, PG)</li><li>Blokees &amp; Blind Box (22 mẫu)</li><li>Pre-order Cọc Online</li><li>Đế dựng &amp; Phụ kiện</li></ul>
+      </div>
+      <div>
+        <h4>Hỗ trợ &amp; Chính sách</h4>
+        <ul><li>Showroom, Hotline &amp; Bản đồ</li><li>Bảo hành Runner &amp; Đổi trả 7 ngày</li><li>Tra cứu đơn &amp; Tất toán Pre-order</li><li>4 Hạng thành viên &amp; Tích điểm</li></ul>
+      </div>
+      <div>
+        <h4>Tư vấn Builder 24/7</h4>
+        <p style="margin-bottom:10px">Cần tư vấn chọn kềm, sơn hoặc kiểm tra tiến độ hàng Pre-order?</p>
+        <span class="btn btn-orange">Chat Hỗ Trợ Qua Zalo</span>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Nhựa Store — Hệ thống Thương mại Điện tử Mô hình Lắp ráp Chính hãng.</div>
+  </footer>
+  <div class="zalo-float">💬 Tư vấn Zalo</div>
+  
+    </div>
+  </section>
+
+  <section class="artboard-wrap">
+    <div class="artboard-label">
+      <div class="title"><span class="pill">KH-12</span><span>Trang 404 — Không tìm thấy trang</span></div>
+      <div class="route">/* · Desktop 1440px</div>
+    </div>
+    <div class="artboard">
+      
+    
+  <div class="promo-bar">
+    <span>Nhựa Store — Mô hình lắp ráp chính hãng · Nhập mã <strong>NHUANEWBIE5</strong> giảm 5% đơn đầu</span>
+    <span>Bảo hành part lỗi 7 ngày kèm Video Unboxing</span>
+  </div>
+  <header class="navbar">
+    <div class="nav-top">
+      <div class="logo">
+        <div class="logo-box">NS</div>
+        <div>
+          <div class="logo-text">NHỰA <span>STORE</span></div>
+          <div class="logo-sub">BUILD WITH PASSION • MODEL KIT</div>
+        </div>
+      </div>
+      <div class="search-bar">
+        <div class="input">Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Blokees Marvel...</div>
+        <div class="btn">Tìm kiếm</div>
+      </div>
+      <div class="nav-actions">
+        <span class="btn btn-outline">♥ Yêu thích <span class="badge-count badge-count-red">3</span></span>
+        <span class="btn btn-navy">🛒 Giỏ hàng <span class="badge-count">2</span></span>
+        <span class="btn btn-outline-navy">👤 Nguyễn Văn Lộc</span>
+      </div>
+    </div>
+    <div class="nav-sub">
+      <div class="nav-links">
+        <span class="cat-btn">☰ Danh mục ▾</span>
+        <span class="">Trang chủ</span>
+        <span class="">Flash Sale</span>
+        <span class="">Pre-order</span>
+        <span class="">Tin tức</span>
+        <span class="">Cửa hàng &amp; Chính sách</span>
+      </div>
+      <div class="nav-right">
+        <span>⚖ So sánh (2/3)</span>
+        <span>📦 Đơn hàng</span>
+        
+      </div>
+    </div>
+  </header>
+    <div class="page-body" style="text-align:center;padding:64px 40px">
+      <div class="mono" style="font-size:64px;font-weight:900;color:#CA743E">404</div>
+      <h2 style="font-size:22px;font-weight:900;margin-top:8px">Không tìm thấy trang bạn yêu cầu</h2>
+      <p class="muted" style="margin:8px 0 20px">Đường dẫn mô hình có thể đã thay đổi hoặc không tồn tại.</p>
+      <span class="btn btn-navy" style="padding:11px 22px">← Quay về trang chủ Nhựa Store</span>
+    </div>
+    
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <h4>NHỰA <span style="color:#CA743E">STORE</span></h4>
+        <p>Hệ thống TMĐT chuyên mô hình lắp ráp Gunpla, Mecha, Blokees Blind Box, dụng cụ và Pre-order chính hãng.</p>
+      </div>
+      <div>
+        <h4>Danh mục chính</h4>
+        <ul><li>Gunpla (EG, HG, RG, MG, PG)</li><li>Blokees &amp; Blind Box (22 mẫu)</li><li>Pre-order Cọc Online</li><li>Đế dựng &amp; Phụ kiện</li></ul>
+      </div>
+      <div>
+        <h4>Hỗ trợ &amp; Chính sách</h4>
+        <ul><li>Showroom, Hotline &amp; Bản đồ</li><li>Bảo hành Runner &amp; Đổi trả 7 ngày</li><li>Tra cứu đơn &amp; Tất toán Pre-order</li><li>4 Hạng thành viên &amp; Tích điểm</li></ul>
+      </div>
+      <div>
+        <h4>Tư vấn Builder 24/7</h4>
+        <p style="margin-bottom:10px">Cần tư vấn chọn kềm, sơn hoặc kiểm tra tiến độ hàng Pre-order?</p>
+        <span class="btn btn-orange">Chat Hỗ Trợ Qua Zalo</span>
+      </div>
+    </div>
+    <div class="footer-bottom">© 2026 Nhựa Store — Hệ thống Thương mại Điện tử Mô hình Lắp ráp Chính hãng.</div>
+  </footer>
+  <div class="zalo-float">💬 Tư vấn Zalo</div>
+  
+    </div>
+  </section>
+  </div>
+</body>
+</html>

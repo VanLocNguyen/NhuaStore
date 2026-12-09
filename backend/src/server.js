@@ -20,9 +20,10 @@ const server = http.createServer(app);
  * @returns {Promise<void>}
  */
 async function bootstrapDatabaseWithRetry(retries = 5) {
+  const forceSeed = process.env.FORCE_SEED === 'true';
   for (let attempt = 1; attempt <= retries; attempt += 1) {
     try {
-      const stats = await ensureDatabaseReady();
+      const stats = await ensureDatabaseReady({ forceSeed });
       console.log('[Nhựa Store DB] Khởi tạo/kiểm tra CSDL thành công:', stats);
       return;
     } catch (err) {

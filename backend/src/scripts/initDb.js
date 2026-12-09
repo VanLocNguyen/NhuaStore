@@ -29,17 +29,38 @@ async function ensureDatabaseReady({ forceSeed = false } = {}) {
       const schemaSql = fs.readFileSync(schemaPath, 'utf8');
       await client.query(schemaSql);
       console.log('[db:init] Nạp schema.sql thành công!');
+    } else {
+      // Đảm bảo các cột mới (Blind Box / hình thức mua) tồn tại trên CSDL cũ trước khi seed
+      await client.query(`
+        ALTER TABLE "san_pham"
+          ADD COLUMN IF NOT EXISTS "la_blind_box" boolean NOT NULL DEFAULT false,
+          ADD COLUMN IF NOT EXISTS "so_hop_moi_full_box" int NOT NULL DEFAULT 0,
+          ADD COLUMN IF NOT EXISTS "gia_hop_le_niem_yet" decimal(12,2),
+          ADD COLUMN IF NOT EXISTS "gia_hop_le_khuyen_mai" decimal(12,2),
+          ADD COLUMN IF NOT EXISTS "gia_full_box_niem_yet" decimal(12,2),
+          ADD COLUMN IF NOT EXISTS "gia_full_box_khuyen_mai" decimal(12,2);
+        ALTER TABLE "gio_hang"
+          ADD COLUMN IF NOT EXISTS "hinh_thuc_mua" varchar(20) NOT NULL DEFAULT 'MAC_DINH';
+        ALTER TABLE "chi_tiet_don_hang"
+          ADD COLUMN IF NOT EXISTS "hinh_thuc_mua" varchar(20) NOT NULL DEFAULT 'MAC_DINH';
+      `);
     }
 
-    // 2. Nếu chưa có sản phẩm nào hoặc bật `forceSeed` thì nạp dữ liệu mẫu ban đầu
-    const prodCheck = await client.query(`SELECT COUNT(*)::int AS cnt FROM san_pham`);
-    if (prodCheck.rows[0].cnt === 0 || forceSeed) {
-      console.log('[db:init] Đang nạp database/seed.sql (68 sản phẩm & tài khoản mẫu)...');
+    // 2. Nạp seed.sql nếu CSDL trống, bật `forceSeed`, hoặc thiếu đợt dữ liệu Pre-order/Đánh giá mới nhất
+    const seedStatus = await client.query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM san_pham) AS cnt,
+        EXISTS (SELECT 1 FROM san_pham WHERE ma_san_pham = '40000000-0000-4000-8000-000000000079') AS has_latest_preorder,
+        EXISTS (SELECT 1 FROM danh_gia_san_pham WHERE ma_danh_gia = '92000000-0000-4000-8000-000000000024') AS has_latest_reviews
+    `);
+    const { cnt, has_latest_preorder: hasLatestPreorder, has_latest_reviews: hasLatestReviews } = seedStatus.rows[0];
+    if (cnt === 0 || forceSeed || !hasLatestPreorder || !hasLatestReviews) {
+      console.log('[db:init] Đang nạp database/seed.sql (sản phẩm, Pre-order & đánh giá mẫu)...');
       const seedSql = fs.readFileSync(seedPath, 'utf8');
       await client.query(seedSql);
       console.log('[db:init] Nạp seed.sql thành công!');
     } else {
-      console.log(`[db:init] CSDL đã sẵn sàng (${prodCheck.rows[0].cnt} sản phẩm).`);
+      console.log(`[db:init] CSDL đã sẵn sàng (${cnt} sản phẩm).`);
     }
 
     // 3. Truy vấn số lượng bản ghi tổng quan để xác nhận trạng thái CSDL
@@ -49,7 +70,9 @@ async function ensureDatabaseReady({ forceSeed = false } = {}) {
         (SELECT COUNT(*)::int FROM danh_muc) AS categories,
         (SELECT COUNT(*)::int FROM thuong_hieu) AS brands,
         (SELECT COUNT(*)::int FROM san_pham) AS products,
-        (SELECT COUNT(*)::int FROM don_hang) AS orders
+        (SELECT COUNT(*)::int FROM san_pham WHERE la_pre_order = true) AS preorders,
+        (SELECT COUNT(*)::int FROM don_hang) AS orders,
+        (SELECT COUNT(*)::int FROM danh_gia_san_pham) AS reviews
     `);
     return summary.rows[0];
   } finally {
