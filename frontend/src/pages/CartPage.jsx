@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ShoppingCart, Trash2 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { formatVnd, resolveAssetUrl } from '../utils/format';
+import { formatVnd, getEffectivePrice, getPreOrderDeposit, handleImgError, resolveAssetUrl } from '../utils/format';
 
 export default function CartPage() {
   const { cartItems, updateQuantity, removeFromCart, clearCart } = useCart();
@@ -20,17 +20,11 @@ export default function CartPage() {
 
   const currentList = activeTab === 'PRE_ORDER' ? preOrderItems : inStockItems;
   const isPre = activeTab === 'PRE_ORDER';
+  const hasBothGroups = inStockItems.length > 0 && preOrderItems.length > 0;
 
-  const unitPrice = (p) => (p.dang_flash_sale ? Number(p.gia_flash_sale) : Number(p.gia_khuyen_mai));
-  const totalGoods = currentList.reduce((sum, i) => sum + unitPrice(i) * Number(i.so_luong || 1), 0);
+  const totalGoods = currentList.reduce((sum, i) => sum + getEffectivePrice(i) * Number(i.so_luong || 1), 0);
   const totalDeposit = isPre
-    ? currentList.reduce((sum, i) => {
-        const dep =
-          Number(i.tien_coc_pre_order || 0) > 0
-            ? Number(i.tien_coc_pre_order)
-            : Math.round((unitPrice(i) * Number(i.ty_le_coc_pre_order || 25)) / 100);
-        return sum + dep * Number(i.so_luong || 1);
-      }, 0)
+    ? currentList.reduce((sum, i) => sum + getPreOrderDeposit(i) * Number(i.so_luong || 1), 0)
     : 0;
 
   const handleCheckout = () => {
@@ -80,11 +74,17 @@ export default function CartPage() {
           </div>
         </div>
 
+        {hasBothGroups && (
+          <div className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+            <strong>Lưu ý tự động tách đơn:</strong> Giỏ hàng đang có cả <strong>Hàng Có Sẵn</strong> ({inStockItems.length} mã) và <strong>Pre-order</strong> ({preOrderItems.length} mã). Khi sang bước Thanh toán, hệ thống sẽ tự động tách thành <strong>2 đơn hàng độc lập</strong> (mỗi đơn có phí vận chuyển riêng và đơn Pre-order bắt buộc đặt cọc qua MoMo).
+          </div>
+        )}
+
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="space-y-3 lg:col-span-8">
             {isPre && (
               <div className="rounded border border-brand-orange/40 bg-brand-orangeSoft p-3 text-xs text-brand-navy">
-                <strong>Quy tắc tách đơn Pre-order:</strong> Khi thanh toán, hệ thống tự tách riêng đơn đặt cọc (MoMo) và đơn hàng có sẵn để giữ slot độc lập.
+                <strong>Quy tắc đặt cọc Pre-order:</strong> Bắt buộc đặt cọc trực tuyến qua MoMo để giữ slot. Khi hàng về kho, bạn sẽ nhận Email nhắc tất toán phần còn lại trong 7 ngày.
               </div>
             )}
 
@@ -93,12 +93,32 @@ export default function CartPage() {
                 <p className="text-sm font-bold text-brand-navy">
                   Nhóm {isPre ? 'Đặt cọc Pre-order' : 'Hàng Có Sẵn'} đang trống.
                 </p>
-                <Link
-                  to="/"
-                  className="mt-3 inline-block rounded-md bg-brand-navy px-4 py-2 text-xs font-bold text-white hover:bg-brand-orange"
-                >
-                  Tiếp tục chọn mô hình
-                </Link>
+                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  {isPre && inStockItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('IN_STOCK')}
+                      className="rounded-md border border-brand-navy px-4 py-2 text-xs font-bold text-brand-navy hover:bg-neutral-100"
+                    >
+                      Xem nhóm Hàng Có Sẵn ({inStockItems.length})
+                    </button>
+                  )}
+                  {!isPre && preOrderItems.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('PRE_ORDER')}
+                      className="rounded-md border border-brand-orange px-4 py-2 text-xs font-bold text-brand-orange hover:bg-brand-orangeSoft"
+                    >
+                      Xem nhóm Pre-order ({preOrderItems.length})
+                    </button>
+                  )}
+                  <Link
+                    to="/"
+                    className="inline-block rounded-md bg-brand-navy px-4 py-2 text-xs font-bold text-white hover:bg-brand-orange"
+                  >
+                    Tiếp tục chọn mô hình
+                  </Link>
+                </div>
               </div>
             ) : (
               currentList.map((item) => (
@@ -113,6 +133,7 @@ export default function CartPage() {
                     <img
                       src={resolveAssetUrl(item.anh_chinh)}
                       alt={item.ten_san_pham}
+                      onError={handleImgError}
                       className="h-full w-full object-contain"
                     />
                   </Link>
@@ -129,11 +150,11 @@ export default function CartPage() {
                     </Link>
                     <div className="mt-1 flex flex-wrap items-baseline gap-2">
                       <span className="font-mono text-sm font-black text-red-600">
-                        {formatVnd(unitPrice(item))}
+                        {formatVnd(getEffectivePrice(item))}
                       </span>
                       {isPre && (
                         <span className="rounded bg-brand-orangeSoft px-2 py-0.5 text-xs font-bold text-brand-orange">
-                          Cọc: {formatVnd(item.tien_coc_pre_order)}/slot
+                          Cọc: {formatVnd(getPreOrderDeposit(item))}/slot
                         </span>
                       )}
                     </div>
@@ -192,7 +213,7 @@ export default function CartPage() {
               </h2>
               <div className="space-y-2 text-xs">
                 <div className="flex justify-between">
-                  <span className="text-neutral-600">Số mặt hàng</span>
+                  <span className="text-neutral-600">Số mặt hàng nhóm này</span>
                   <span className="font-mono font-bold">{currentList.length} mã</span>
                 </div>
                 <div className="flex justify-between">
@@ -220,17 +241,21 @@ export default function CartPage() {
 
               <button
                 type="button"
-                disabled={cartItems.length === 0}
+                disabled={currentList.length === 0}
                 onClick={handleCheckout}
                 className={`w-full rounded-md py-2.5 text-xs font-bold text-white transition ${
-                  cartItems.length === 0
+                  currentList.length === 0
                     ? 'cursor-not-allowed bg-neutral-300 text-neutral-500'
                     : isPre
                       ? 'bg-brand-orange hover:bg-brand-orangeHover'
                       : 'bg-brand-navy hover:bg-brand-orange'
                 }`}
               >
-                {isPre ? 'Tiến hành Đặt cọc Pre-order →' : 'Tiến hành Thanh toán Checkout →'}
+                {hasBothGroups
+                  ? 'Thanh toán toàn bộ giỏ (Tự tách 2 đơn) →'
+                  : isPre
+                    ? 'Tiến hành Đặt cọc Pre-order →'
+                    : 'Tiến hành Thanh toán Checkout →'}
               </button>
             </div>
           </aside>

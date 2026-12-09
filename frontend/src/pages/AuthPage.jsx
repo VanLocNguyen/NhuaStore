@@ -1,24 +1,32 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 
 export default function AuthPage() {
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const redirect = searchParams.get('redirect') || '/';
   const navigate = useNavigate();
   const { login, isAuthenticated } = useAuth();
-  const { cartItems, fetchServerCart, fetchServerWishlist, showToast } = useCart();
+  const { cartItems, showToast } = useCart();
 
-  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'otp'
+  const [mode, setMode] = useState(location.pathname === '/dang-ky' ? 'register' : 'login'); // 'login' | 'register' | 'otp' | 'forgot' | 'reset'
   const [loginForm, setLoginForm] = useState({ email: '', mat_khau: '' });
   const [regForm, setRegForm] = useState({ ho_ten: '', email: '', so_dien_thoai: '', mat_khau: '' });
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [resetNewPw, setResetNewPw] = useState('');
   const [otpEmail, setOtpEmail] = useState('');
   const [otpDigits, setOtpDigits] = useState(['', '', '', '', '', '']);
   const [resendSec, setResendSec] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (location.pathname === '/dang-ky') setMode('register');
+    else if (location.pathname === '/dang-nhap' && mode === 'register') setMode('login');
+  }, [location.pathname]);
 
   useEffect(() => {
     if (isAuthenticated) navigate(redirect, { replace: true });
@@ -37,7 +45,6 @@ export default function AuthPage() {
     try {
       const guestCart = cartItems.map((i) => ({ ma_san_pham: i.ma_san_pham, so_luong: Number(i.so_luong || 1) }));
       await login({ email: loginForm.email, mat_khau: loginForm.mat_khau, guest_cart: guestCart });
-      await Promise.all([fetchServerCart(), fetchServerWishlist()]);
       showToast('Đăng nhập thành công!');
       navigate(redirect, { replace: true });
     } catch (err) {
@@ -125,6 +132,53 @@ export default function AuthPage() {
     }
   };
 
+  const handleForgotSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      await api.post('/auth/forgot-password', { email: forgotEmail });
+      setOtpDigits(['', '', '', '', '', '']);
+      setResetNewPw('');
+      setResendSec(60);
+      setMode('reset');
+      showToast('Đã gửi mã OTP 6 số khôi phục mật khẩu tới Email!');
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Không thể gửi mã OTP khôi phục mật khẩu');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleResetSubmit = async (e) => {
+    e.preventDefault();
+    const code = otpDigits.join('');
+    if (code.length < 6) {
+      setError('Vui lòng nhập đủ 6 chữ số OTP.');
+      return;
+    }
+    if (resetNewPw.length < 6) {
+      setError('Mật khẩu mới phải có ít nhất 6 ký tự.');
+      return;
+    }
+    setError('');
+    setBusy(true);
+    try {
+      await api.post('/auth/reset-password', {
+        email: forgotEmail,
+        otp_code: code,
+        mat_khau_moi: resetNewPw,
+      });
+      showToast('Đặt lại mật khẩu thành công! Vui lòng đăng nhập.');
+      setLoginForm({ email: forgotEmail, mat_khau: '' });
+      setMode('login');
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Không thể đặt lại mật khẩu');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="grid grid-cols-1 overflow-hidden rounded-lg border border-neutral-200 bg-white lg:grid-cols-12">
@@ -158,7 +212,7 @@ export default function AuthPage() {
 
         {/* Right Form Panel */}
         <div className="p-6 sm:p-8 lg:col-span-7">
-          {mode !== 'otp' && (
+          {(mode === 'login' || mode === 'register') && (
             <div className="mb-6 grid grid-cols-2 rounded-md border border-neutral-200 bg-neutral-100 p-1 text-xs font-bold">
               <button
                 type="button"
@@ -217,6 +271,19 @@ export default function AuthPage() {
                   className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-xs focus:border-brand-navy focus:outline-none"
                 />
               </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForgotEmail(loginForm.email);
+                    setError('');
+                    setMode('forgot');
+                  }}
+                  className="text-xs font-semibold text-brand-orange hover:underline"
+                >
+                  Quên mật khẩu?
+                </button>
+              </div>
               <button
                 type="submit"
                 disabled={busy}
@@ -224,6 +291,109 @@ export default function AuthPage() {
               >
                 {busy ? 'Đang đăng nhập...' : 'Đăng nhập ngay'}
               </button>
+            </form>
+          )}
+
+          {mode === 'forgot' && (
+            <form onSubmit={handleForgotSubmit} className="space-y-4">
+              <div>
+                <button
+                  type="button"
+                  onClick={() => { setMode('login'); setError(''); }}
+                  className="text-xs font-semibold text-neutral-500 hover:text-brand-navy"
+                >
+                  ← Quay lại đăng nhập
+                </button>
+                <h2 className="mt-2 text-lg font-black text-brand-navy">Quên mật khẩu</h2>
+                <p className="mt-0.5 text-xs text-neutral-500">
+                  Nhập email tài khoản của bạn để nhận mã OTP 6 số khôi phục mật khẩu (hiệu lực 5 phút).
+                </p>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-bold text-neutral-800">Email tài khoản *</label>
+                <input
+                  type="email"
+                  required
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="loc.nguyen@example.com"
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-xs focus:border-brand-navy focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full rounded-md bg-brand-orange py-2.5 text-xs font-bold text-white transition hover:bg-brand-orangeHover disabled:opacity-50"
+              >
+                {busy ? 'Đang gửi OTP...' : 'Gửi mã OTP khôi phục →'}
+              </button>
+            </form>
+          )}
+
+          {mode === 'reset' && (
+            <form onSubmit={handleResetSubmit} className="space-y-4">
+              <div>
+                <button
+                  type="button"
+                  onClick={() => { setMode('forgot'); setError(''); }}
+                  className="text-xs font-semibold text-neutral-500 hover:text-brand-navy"
+                >
+                  ← Đổi email nhận OTP
+                </button>
+                <h2 className="mt-2 text-lg font-black text-brand-navy">Đặt lại mật khẩu mới</h2>
+                <p className="mt-0.5 text-xs text-neutral-600">
+                  Nhập mã OTP 6 số gửi đến <strong className="text-brand-navy">{forgotEmail}</strong> và mật khẩu mới.
+                </p>
+              </div>
+
+              <div className="flex max-w-sm items-center justify-between gap-2">
+                {otpDigits.map((digit, idx) => (
+                  <input
+                    key={idx}
+                    id={`otp-box-${idx}`}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={digit}
+                    onChange={(e) => handleOtpChange(idx, e.target.value)}
+                    onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                    className={`h-12 w-11 rounded-md border-2 text-center font-mono text-lg font-black text-brand-navy focus:border-brand-orange focus:outline-none sm:h-14 sm:w-12 ${
+                      digit ? 'border-brand-navy bg-neutral-50' : 'border-neutral-300 bg-white'
+                    }`}
+                  />
+                ))}
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-neutral-800">Mật khẩu mới (tối thiểu 6 ký tự) *</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={resetNewPw}
+                  onChange={(e) => setResetNewPw(e.target.value)}
+                  placeholder="Nhập mật khẩu mới..."
+                  className="w-full rounded-md border border-neutral-300 px-3 py-2.5 text-xs focus:border-brand-navy focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="rounded-md bg-brand-navy px-6 py-2.5 text-xs font-bold text-white hover:bg-brand-orange disabled:opacity-50"
+                >
+                  {busy ? 'Đang cập nhật...' : 'Xác nhận đặt lại mật khẩu'}
+                </button>
+                <button
+                  type="button"
+                  disabled={resendSec > 0 || busy}
+                  onClick={handleForgotSubmit}
+                  className="rounded-md border border-neutral-300 px-3.5 py-2.5 text-xs font-semibold text-neutral-700 hover:border-brand-navy disabled:opacity-40"
+                >
+                  {resendSec > 0 ? `Gửi lại sau ${resendSec}s` : 'Gửi lại OTP'}
+                </button>
+              </div>
             </form>
           )}
 

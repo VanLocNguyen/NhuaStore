@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../services/api';
-import { formatDate, resolveAssetUrl } from '../utils/format';
+import { formatDate, handleImgError, resolveAssetUrl } from '../utils/format';
 
 export default function ArticleDetailPage() {
   const { slug } = useParams();
@@ -77,6 +77,7 @@ export default function ArticleDetailPage() {
             <img
               src={resolveAssetUrl(article.anh_bia_url)}
               alt={article.tieu_de}
+              onError={handleImgError}
               className="max-h-[420px] w-full object-contain"
             />
           </div>

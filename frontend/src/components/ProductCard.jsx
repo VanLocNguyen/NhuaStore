@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ShoppingCart, Zap, Clock, Scale, Heart } from 'lucide-react';
-import { formatVnd, resolveAssetUrl } from '../utils/format';
+import { formatVnd, getEffectivePrice, getPreOrderDeposit, handleImgError, resolveAssetUrl } from '../utils/format';
 
 /**
  * ProductCard chuẩn Japanese Minimal (Hướng A: Navy #151D2A + Runner Orange #CA743E + Hobby Red #DC2626)
@@ -23,7 +23,7 @@ export default function ProductCard({
     ? Number(product.so_slot_pre_order || 0) <= 0
     : product.trang_thai_hang === 'HET_HANG' || Number(product.so_luong_kha_dung || 0) <= 0;
 
-  const displayPrice = isFlashSale ? product.gia_flash_sale : product.gia_khuyen_mai;
+  const displayPrice = getEffectivePrice(product);
   const hasDiscount = Number(displayPrice) < Number(product.gia_niem_yet);
 
   const renderBadge = () => {
@@ -63,6 +63,7 @@ export default function ProductCard({
           <img
             src={resolveAssetUrl(product.anh_chinh)}
             alt={product.ten_san_pham}
+            onError={handleImgError}
             className="h-full w-full object-contain p-2 transition duration-300 group-hover:scale-[1.03]"
             loading="lazy"
           />
@@ -124,7 +125,7 @@ export default function ProductCard({
 
           {isPreOrder && !isOutOfStock ? (
             <p className="mt-1 text-xs font-semibold text-brand-orange">
-              Cọc {formatVnd(product.tien_coc_pre_order)} • Còn {product.so_slot_pre_order} slot
+              Cọc {formatVnd(getPreOrderDeposit(product))} • Còn {product.so_slot_pre_order} slot
             </p>
           ) : (
             <p className="mt-1 text-xs text-neutral-500">

@@ -16,15 +16,30 @@ import {
 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import api from '../services/api';
+import { handleImgError, resolveAssetUrl } from '../utils/format';
 
 export default function Navbar() {
   const { totalCount, compareIds, wishlistIds, showToast } = useCart();
   const { user, isAuthenticated, isStaff, isAdmin, logout } = useAuth();
-  const [keyword, setKeyword] = useState('');
+  const location = useLocation();
+  const [keyword, setKeyword] = useState(() => new URLSearchParams(location.search).get('q') || '');
   const [catOpen, setCatOpen] = useState(false);
+  const [categories, setCategories] = useState([]);
   const catMenuRef = useRef(null);
   const navigate = useNavigate();
-  const location = useLocation();
+
+  useEffect(() => {
+    const qParam = new URLSearchParams(location.search).get('q') || '';
+    setKeyword(qParam);
+  }, [location.search]);
+
+  useEffect(() => {
+    api
+      .get('/catalog/categories')
+      .then((res) => setCategories(res.data?.data || []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -41,14 +56,32 @@ export default function Navbar() {
   const activeStatus = searchParams.get('trang_thai') || '';
   const isFlash = searchParams.get('flash_sale') === 'true';
 
-  const navCategories = [
-    { slug: '', label: 'Tất cả sản phẩm', hint: 'Toàn bộ kho' },
-    { slug: 'gunpla', label: 'Gunpla', hint: 'SD / EG / HG / RG / MG / PG' },
-    { slug: 'mo-hinh-nhan-vat', label: 'Girlpla & Mecha Girl', hint: '30MS / Frame Arms Girl' },
-    { slug: 'mecha-robot', label: 'Mecha Trung Quốc', hint: 'Motor Nuclear / HEMOXIAN' },
-    { slug: 'blokees-blind-box', label: 'Blokees & Blind Box', hint: 'Chính hãng' },
-    { slug: 'dung-cu-phu-kien', label: 'Dụng cụ & Phụ kiện', hint: 'Tamiya / GodHand / Base' },
-  ];
+  const rootCat = categories.find((c) => !c.ma_danh_muc_cha);
+  const dynamicPrimaryCats = rootCat
+    ? categories.filter((c) => c.ma_danh_muc_cha === rootCat.ma_danh_muc)
+    : categories.filter((c) => !c.ma_danh_muc_cha);
+
+  const navCategories =
+    dynamicPrimaryCats.length > 0
+      ? [
+          { slug: '', label: 'Tất cả sản phẩm', hint: 'Toàn bộ kho' },
+          ...dynamicPrimaryCats.map((c) => {
+            const childCount = categories.filter((ch) => ch.ma_danh_muc_cha === c.ma_danh_muc).length;
+            return {
+              slug: c.duong_dan_slug,
+              label: c.ten_danh_muc,
+              hint: childCount > 0 ? `${childCount} mục con` : 'Chính hãng',
+            };
+          }),
+        ]
+      : [
+          { slug: '', label: 'Tất cả sản phẩm', hint: 'Toàn bộ kho' },
+          { slug: 'gunpla', label: 'Gunpla', hint: 'SD / EG / HG / RG / MG / PG' },
+          { slug: 'mo-hinh-nhan-vat', label: 'Girlpla & Mecha Girl', hint: '30MS / Frame Arms Girl' },
+          { slug: 'mecha-robot', label: 'Mecha Trung Quốc', hint: 'Motor Nuclear / HEMOXIAN' },
+          { slug: 'blokees-blind-box', label: 'Blokees & Blind Box', hint: 'Chính hãng' },
+          { slug: 'dung-cu-phu-kien', label: 'Dụng cụ & Phụ kiện', hint: 'Tamiya / GodHand / Base' },
+        ];
 
   const handleLogout = async () => {
     await logout();
@@ -188,8 +221,9 @@ export default function Navbar() {
                 >
                   {user.anh_dai_dien ? (
                     <img
-                      src={user.anh_dai_dien}
+                      src={resolveAssetUrl(user.anh_dai_dien)}
                       alt={user.ho_ten}
+                      onError={handleImgError}
                       className="h-5 w-5 rounded-full object-cover"
                     />
                   ) : (
@@ -307,6 +341,17 @@ export default function Navbar() {
                   }`}
                 >
                   Tin tức
+                </Link>
+
+                <Link
+                  to="/cua-hang"
+                  className={`border-b-2 py-2.5 font-semibold transition ${
+                    isActivePath('/cua-hang') || isActivePath('/chinh-sach')
+                      ? 'border-brand-orange font-bold text-brand-navy'
+                      : 'border-transparent text-neutral-600 hover:text-brand-navy'
+                  }`}
+                >
+                  Cửa hàng &amp; Chính sách
                 </Link>
               </nav>
             </div>

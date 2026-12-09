@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import api from '../services/api';
 
 const AuthContext = createContext(null);
@@ -14,9 +14,20 @@ export function AuthProvider({ children }) {
   });
   const [loading, setLoading] = useState(false);
 
-  const refreshUser = async () => {
+  const clearLocalAuth = useCallback(() => {
+    localStorage.removeItem('nhua_access_token');
+    localStorage.removeItem('nhua_refresh_token');
+    localStorage.removeItem('nhua_user');
+    setUser(null);
+  }, []);
+
+  const refreshUser = useCallback(async () => {
     const token = localStorage.getItem('nhua_access_token');
-    if (!token) return;
+    if (!token) {
+      setUser(null);
+      localStorage.removeItem('nhua_user');
+      return;
+    }
     try {
       const res = await api.get('/auth/me');
       const u = res.data?.data;
@@ -24,13 +35,21 @@ export function AuthProvider({ children }) {
         setUser(u);
         localStorage.setItem('nhua_user', JSON.stringify(u));
       }
-    } catch {
-      // Token hết hạn -> giữ trạng thái đăng xuất
+    } catch (err) {
+      if (err?.response?.status === 401 || err?.response?.status === 403) {
+        clearLocalAuth();
+      }
     }
-  };
+  }, [clearLocalAuth]);
 
   useEffect(() => {
     refreshUser();
+  }, [refreshUser]);
+
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener('nhua:auth-expired', onExpired);
+    return () => window.removeEventListener('nhua:auth-expired', onExpired);
   }, []);
 
   const login = async ({ email, mat_khau, guest_cart = [] }) => {
@@ -41,6 +60,8 @@ export function AuthProvider({ children }) {
       localStorage.setItem('nhua_access_token', accessToken);
       localStorage.setItem('nhua_refresh_token', refreshToken);
       localStorage.setItem('nhua_user', JSON.stringify(loggedUser));
+      // Xóa giỏ hàng tạm ngay khi đã gộp lên máy chủ để tránh cộng dồn trùng khi đăng nhập lại
+      localStorage.removeItem('nhua_guest_cart');
       setUser(loggedUser);
       return res.data;
     } finally {
@@ -54,10 +75,7 @@ export function AuthProvider({ children }) {
     } catch {
       // ignore
     }
-    localStorage.removeItem('nhua_access_token');
-    localStorage.removeItem('nhua_refresh_token');
-    localStorage.removeItem('nhua_user');
-    setUser(null);
+    clearLocalAuth();
   };
 
   const isAuthenticated = Boolean(user);
@@ -66,7 +84,18 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, setUser, loading, isAuthenticated, isStaff, isAdmin, login, logout, refreshUser }}
+      value={{
+        user,
+        setUser,
+        loading,
+        isAuthenticated,
+        isStaff,
+        isAdmin,
+        login,
+        logout,
+        clearLocalAuth,
+        refreshUser,
+      }}
     >
       {children}
     </AuthContext.Provider>

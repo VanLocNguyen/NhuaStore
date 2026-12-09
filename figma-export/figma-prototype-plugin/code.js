@@ -22,6 +22,7 @@ const SCREEN_NAMES = {
   '14-Tai-Khoan-Don-Hang': '14. Đơn hàng & Pre-order',
   '15-Tai-Khoan-Doi-Tra-7-Ngay': '15. Yêu cầu Đổi trả 7 ngày',
   '16-Tin-Tuc-Va-Chat-24-7': '16. Tin tức & Chat 24/7',
+  '17-Cua-Hang-Va-Chinh-Sach': '17. Thông tin Cửa hàng & Chính sách',
   // Page 2: Nhân viên
   '01-Nhan-Vien-Xu-Ly-Don-Hang': '01. Nhân viên — Xử lý Đơn hàng 4 bước',
   '02-Nhan-Vien-Ton-Kho-2-Lop': '02. Nhân viên — Tồn kho 2 lớp & Audit Log',
@@ -53,7 +54,8 @@ const LINK_RULES = [
   { match: /^sổ địa chỉ|^quản lý sổ địa chỉ/i, target: '13-Tai-Khoan-So-Dia-Chi' },
   { match: /^đơn hàng|^xem đơn hàng của tôi$|^tra cứu đơn hàng/i, target: '14-Tai-Khoan-Don-Hang' },
   { match: /^đổi trả 7 ngày|^quy định đổi trả|^yêu cầu đổi trả/i, target: '15-Tai-Khoan-Doi-Tra-7-Ngay' },
-  { match: /^tin tức$|^xem tất cả|^mở chat hỗ trợ trực tuyến$|^hỗ trợ 24\/7$/i, target: '16-Tin-Tuc-Va-Chat-24-7' },
+  { match: /^tin tức$|^xem tất cả|^mở chat hỗ trợ trực tuyến$|^mở chatbot faq|^hỗ trợ 24\/7$/i, target: '16-Tin-Tuc-Va-Chat-24-7' },
+  { match: /^cửa hàng & chính sách$|^showroom, hotline & bản đồ cửa hàng$|^bảo hành runner & đổi trả 7 ngày$/i, target: '17-Cua-Hang-Va-Chinh-Sach' },
 
   // --- PAGE 02: NHÂN VIÊN ---
   { match: /^1\.\s*xử lý đơn hàng/i, target: '01-Nhan-Vien-Xu-Ly-Don-Hang' },

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
-import { formatDate, resolveAssetUrl } from '../utils/format';
+import { formatDate, handleImgError, resolveAssetUrl } from '../utils/format';
 
 const ARTICLE_CATS = [
   { code: '', label: 'Tất cả chuyên mục' },
   { code: 'HUONG_DAN_RAP', label: 'Hướng dẫn lắp ráp' },
   { code: 'SU_KIEN_WORKSHOP', label: 'Sự kiện & Workshop' },
-  { code: 'TIN_TUC_MO_HINH', label: 'Tin tức mô hình' },
+  { code: 'TIN_MO_BAN', label: 'Tin mở bán & Phát hành' },
 ];
 
 export default function ArticlesPage() {
@@ -83,6 +83,7 @@ export default function ArticlesPage() {
                 <img
                   src={resolveAssetUrl(a.anh_bia_url)}
                   alt={a.tieu_de}
+                  onError={handleImgError}
                   className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
                 />
               </div>

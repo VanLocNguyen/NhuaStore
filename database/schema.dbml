@@ -1,0 +1,347 @@
+// =====================================================================
+// NHỰA STORE — DBML SCHEMA (16 BẢNG CHUẨN ĐỒNG BỘ POSTGRESQL)
+// Đồng bộ 100% theo database/schema.sql & backend/src/config/constants.js
+// =====================================================================
+
+// =====================================================================
+// 1. NHÓM NGƯỜI DÙNG & TÀI KHOẢN
+// =====================================================================
+
+Table nguoi_dung as "Người Dùng" {
+  ma_nguoi_dung varchar(36) [pk, note: 'Mã định danh duy nhất (UUID)']
+  email varchar(100) [unique, not null, note: 'Email đăng nhập & nhận OTP/thông báo']
+  mat_khau_hash varchar(255) [not null, note: 'Mật khẩu đã băm bcrypt']
+  ho_ten varchar(100) [not null, note: 'Họ và tên người dùng']
+  gioi_tinh varchar(20) [note: 'Giới tính người dùng']
+  ngay_sinh date [note: 'Ngày sinh người dùng']
+  so_dien_thoai varchar(20) [note: 'Số điện thoại liên hệ']
+  vai_tro varchar(30) [not null, default: 'KHACH_HANG', note: 'KHACH_HANG, NHAN_VIEN, QUAN_TRI_VIEN']
+  hang_thanh_vien varchar(30) [not null, default: 'NEWBIE', note: 'NEWBIE (>=0), ME_NHUA (>=3M), NGHIEN_NHUA (>=10M), TRUM_NHUA (>=25M)']
+  diem_tich_luy int [not null, default: 0, note: 'Tích lũy 10.000 VNĐ = 1 điểm (CHECK >= 0)']
+  tong_chi_tieu decimal(14,2) [not null, default: 0, note: 'Tổng chi tiêu các đơn HOAN_THANH dùng xét nâng/hạ hạng (CHECK >= 0)']
+  anh_dai_dien text [note: 'URL hoặc Data URI ảnh đại diện']
+  trang_thai_tai_khoan varchar(30) [not null, default: 'CHUA_XAC_THUC', note: 'CHUA_XAC_THUC, HOAT_DONG, TAM_KHOA (Xóa mềm bằng trạng thái)']
+  so_lan_dang_nhap_sai int [not null, default: 0, note: 'Số lần đăng nhập sai liên tiếp, >= 5 lần khóa 15 phút (CHECK >= 0)']
+  khoa_den_thoi_gian timestamp [note: 'Thời điểm hết hạn tạm khóa đăng nhập (15 phút)']
+  otp_code_hash varchar(255) [note: 'Mã OTP 6 số đã băm bcrypt']
+  otp_loai varchar(30) [note: 'DANG_KY, DOI_THONG_TIN, XAC_NHAN_COD, QUEN_MAT_KHAU']
+  otp_het_han timestamp [note: 'Thời điểm hết hạn OTP (5 phút)']
+  otp_so_lan_sai int [not null, default: 0, note: 'Số lần nhập sai OTP liên tiếp, >= 5 lần khóa 15 phút (CHECK >= 0)']
+  otp_khoa_den timestamp [note: 'Thời điểm hết hạn tạm khóa xác thực OTP (15 phút)']
+  refresh_token_hash varchar(255) [note: 'Refresh Token đã băm bcrypt để cấp lại JWT']
+  ngay_tao timestamp [default: `now()`]
+}
+
+Table dia_chi_giao_hang as "Sổ Địa Chỉ Giao Hàng" {
+  ma_dia_chi varchar(36) [pk, note: 'Mã địa chỉ (UUID)']
+  ma_nguoi_dung varchar(36) [not null, note: 'Khóa ngoại liên kết người dùng']
+  ten_nguoi_nhan varchar(100) [not null, note: 'Họ tên người nhận kiện hàng']
+  sdt_nguoi_nhan varchar(20) [not null, note: 'SĐT người nhận']
+  dia_chi_chi_tiet varchar(255) [not null, note: 'Số nhà, tên đường']
+  phuong_xa varchar(100) [not null, note: 'Địa chỉ 2 cấp: Phường/Xã']
+  tinh_thanh_pho varchar(100) [not null, note: 'Địa chỉ 2 cấp: Tỉnh/Thành phố']
+  ma_tinh_ghn int [note: 'Mã Tỉnh/TP đối soát API vận chuyển GHN']
+  ma_quan_ghn int [note: 'Mã Quận/Huyện đối soát API vận chuyển GHN']
+  ma_phuong_ghn varchar(20) [note: 'Mã Phường/Xã đối soát API vận chuyển GHN']
+  la_dia_chi_mac_dinh boolean [not null, default: false, note: 'Đánh dấu địa chỉ ưu tiên (Backend đảm bảo chỉ 1 địa chỉ mặc định/user)']
+  da_xoa boolean [not null, default: false, note: 'Xóa mềm: true là ẩn khỏi sổ địa chỉ']
+  thoi_gian_xoa timestamp [null]
+}
+
+// =====================================================================
+// 2. NHÓM DANH MỤC, THƯƠNG HIỆU & SẢN PHẨM MÔ HÌNH
+// =====================================================================
+
+Table thuong_hieu as "Thương Hiệu" {
+  ma_thuong_hieu varchar(36) [pk, note: 'Mã thương hiệu']
+  ten_thuong_hieu varchar(100) [not null, note: 'Bandai Spirits, Kotobukiya, Tamiya, Motor Nuclear, SNAA, HEMOXIAN, NUKE MATRIX, Blokees...']
+  quoc_gia varchar(50) [default: 'Nhật Bản']
+  logo_url varchar(255)
+  da_xoa boolean [not null, default: false, note: 'Xóa mềm: ẩn thương hiệu nhưng bảo toàn sản phẩm và phiếu nhập']
+  thoi_gian_xoa timestamp [null]
+}
+
+Table danh_muc as "Danh Mục Sản Phẩm" {
+  ma_danh_muc varchar(36) [pk, note: 'Mã danh mục']
+  ten_danh_muc varchar(100) [not null, note: 'Gunpla, Mô hình Nhân vật (Girlpla), Mecha & Robot khác, Blokees & Blind Box, Dụng cụ & Phụ kiện, Pre-Order...']
+  duong_dan_slug varchar(150) [unique, not null]
+  ma_danh_muc_cha varchar(36) [note: 'Danh mục cấp cha nếu là danh mục con (cây cha - con)']
+  da_xoa boolean [not null, default: false, note: 'Xóa mềm: ẩn danh mục khỏi menu nhưng không làm mồ côi sản phẩm']
+  thoi_gian_xoa timestamp [null]
+}
+
+Table san_pham as "Sản Phẩm Mô Hình" {
+  ma_san_pham varchar(36) [pk, note: 'Mã sản phẩm (UUID)']
+  ten_san_pham varchar(255) [not null, note: 'Tên mô hình (VD: RG 1/144 Hi-Nu Gundam)']
+  duong_dan_slug varchar(255) [unique, not null]
+  dong_san_pham varchar(100) [note: 'Dòng tác phẩm gốc: Gundam UC, The Witch from Mercury, Legend of Star General...']
+  ma_thuong_hieu varchar(36) [not null]
+  ma_danh_muc varchar(36) [not null]
+  gia_niem_yet decimal(12,2) [not null, note: 'Giá bán gốc (CHECK: gia_niem_yet >= 0)']
+  gia_khuyen_mai decimal(12,2) [not null, note: 'Giá ưu đãi (CHECK: 0 <= gia_khuyen_mai <= gia_niem_yet)']
+  so_luong_ton_kho int [not null, default: 0, note: 'Tồn kho vật lý thực tế trong kho - physical_stock (CHECK >= 0)']
+  so_luong_kha_dung int [not null, default: 0, note: 'Tồn kho khả dụng - available_stock, trừ tạm khi tạo đơn & hoàn lại khi hủy (CHECK >= 0)']
+  so_luong_kho_loi int [not null, default: 0, note: 'Tồn kho hàng lỗi nhập từ quy trình đổi trả (CHECK >= 0)']
+  trang_thai_hang varchar(30) [not null, default: 'CO_SAN', note: 'CO_SAN, PRE_ORDER, SAP_VE, HET_HANG, NGUNG_BAN']
+  la_pre_order boolean [not null, default: false, note: 'Đánh dấu mở đặt trước']
+  tien_coc_pre_order decimal(12,2) [default: 0, note: 'Số tiền cọc tối thiểu để giữ slot (CHECK >= 0)']
+  ty_le_coc_pre_order int [not null, default: 0, note: 'Tỷ lệ phần trăm đặt cọc Pre-order (CHECK BETWEEN 0 AND 100)']
+  so_slot_pre_order int [not null, default: 0, note: 'Số lượng slot Pre-order còn lại có thể nhận cọc (CHECK >= 0)']
+  tien_do_pre_order varchar(30) [note: 'DAT_NSX, VAN_CHUYEN, HANG_VE_KHO']
+  ngay_phat_hanh_du_kien timestamp [note: 'Ngày phát hành dự kiến từ hãng']
+  gia_flash_sale decimal(12,2) [note: 'Giá Flash Sale trong khung giờ khuyến mãi (CHECK IS NULL OR >= 0)']
+  flash_sale_bat_dau timestamp [note: 'Thời điểm bắt đầu Flash Sale']
+  flash_sale_ket_thuc timestamp [note: 'Thời điểm kết thúc Flash Sale']
+  flash_sale_so_luong int [not null, default: 0, note: 'Số lượng suất bán giá Flash Sale còn lại (CHECK >= 0)']
+  cap_do_grade varchar(50) [note: 'SD, EG, HG, HGUC, RG, MG, MG Ver.Ka, MGEX, PG, PG Unleashed, FM, RE/100 (Trigger: chỉ áp dụng cho Gundam thuộc Bandai)']
+  ti_le_scale varchar(50) [note: 'Non-scale, 1/144, 1/100, 1/72, 1/60, 1/12...']
+  do_kho varchar(30) [default: 'TRUNG_BINH', note: 'DE, TRUNG_BINH, KHO']
+  chieu_cao_cm float [note: 'Chiều cao thành phẩm sau khi ráp (cm)']
+  chat_lieu_nhua varchar(100) [default: 'PS, ABS, PE', note: 'Chất liệu nhựa / hợp kim']
+  phu_kien_kem_theo text [note: 'Chi tiết vũ khí, bàn tay thay thế, decal, base...']
+  mo_ta_chi_tiet text [note: 'Giới thiệu cốt truyện, độ sắc nét khung xương Inner Frame']
+  da_xoa boolean [not null, default: false, note: 'Xóa mềm: tuyệt đối không xóa cứng sản phẩm đã từng phát sinh đơn hàng']
+  thoi_gian_xoa timestamp [null]
+  ngay_tao timestamp [default: `now()`]
+
+  indexes {
+    (da_xoa, trang_thai_hang, ma_danh_muc, ma_thuong_hieu, cap_do_grade) [name: 'idx_san_pham_filter']
+  }
+
+  Note: 'TRIGGER DB (trg_validate_bandai_gunpla_grade): Cấp độ cap_do_grade chỉ được gán cho sản phẩm Gundam (Gunpla) thuộc thương hiệu Bandai. Tồn kho quản lý 2 lớp (so_luong_ton_kho & so_luong_kha_dung) + kho lỗi (so_luong_kho_loi).'
+}
+
+Table hinh_anh_san_pham as "Hình Ảnh Sản Phẩm" {
+  ma_hinh_anh varchar(36) [pk]
+  ma_san_pham varchar(36) [not null]
+  duong_dan_anh varchar(255) [not null]
+  loai_hinh_anh varchar(30) [not null, note: 'CHECK IN: ANH_HOP, ANH_MO_HINH, ANH_RUNNER, ANH_PHU_KIEN']
+  thu_tu int [not null, default: 0, note: 'Thứ tự sắp xếp hiển thị hình ảnh sản phẩm']
+  la_anh_chinh boolean [not null, default: false]
+
+  Note: 'Xóa cứng (Hard Delete): khi admin xóa ảnh thừa/ảnh lỗi thì xóa vĩnh viễn.'
+}
+
+// =====================================================================
+// 3. NHÓM DỮ LIỆU TẠM (GIỎ HÀNG & WISHLIST - XÓA CỨNG)
+// =====================================================================
+
+Table gio_hang as "Mục Giỏ Hàng" {
+  ma_muc_gio_hang varchar(36) [pk]
+  ma_nguoi_dung varchar(36) [not null]
+  ma_san_pham varchar(36) [not null]
+  so_luong int [not null, default: 1, note: 'CHECK: so_luong > 0']
+  ngay_cap_nhat timestamp [default: `now()`]
+
+  indexes {
+    (ma_nguoi_dung, ma_san_pham) [unique, name: 'uq_gio_hang_user_product']
+  }
+
+  Note: 'Xóa cứng (Hard Delete): khi khách bấm xóa hoặc sau khi đặt hàng thành công. Ràng buộc UNIQUE chống trùng khi đồng bộ LocalStorage.'
+}
+
+Table danh_sach_yeu_thich as "Danh Sách Yêu Thích" {
+  ma_yeu_thich varchar(36) [pk]
+  ma_nguoi_dung varchar(36) [not null]
+  ma_san_pham varchar(36) [not null]
+  ngay_luu timestamp [default: `now()`]
+
+  indexes {
+    (ma_nguoi_dung, ma_san_pham) [unique, name: 'uq_wishlist_user_product']
+  }
+
+  Note: 'Xóa cứng (Hard Delete): khi khách bấm bỏ tim sản phẩm.'
+}
+
+// =====================================================================
+// 4. NHÓM KHUYẾN MÃI, ĐƠN HÀNG & GIAO VẬN
+// =====================================================================
+
+Table ma_giam_gia as "Mã Giảm Giá / Voucher" {
+  ma_voucher varchar(36) [pk]
+  ma_code varchar(50) [unique, not null, note: 'Mã nhập: NHUANEWBIE5, TRIAN30K...']
+  loai_giam_gia varchar(30) [not null, note: 'PHAN_TRAM, SO_TIEN_CO_DINH, FREESHIP']
+  gia_tri_giam decimal(12,2) [not null, note: 'CHECK >= 0']
+  don_hang_toi_thieu decimal(12,2) [not null, default: 0, note: 'CHECK >= 0']
+  hang_ap_dung varchar(30) [not null, default: 'TAT_CA', note: 'TAT_CA, ME_NHUA, NGHIEN_NHUA, TRUM_NHUA']
+  so_luong_con_lai int [not null, default: 100, note: 'CHECK >= 0']
+  ngay_het_han timestamp [not null]
+  da_xoa boolean [not null, default: false, note: 'Xóa mềm: dừng áp dụng nhưng bảo lưu lịch sử đơn hàng cũ']
+  thoi_gian_xoa timestamp [null]
+}
+
+Table don_hang as "Đơn Hàng" {
+  ma_don_hang varchar(36) [pk, note: 'Mã đơn nội bộ (UUID)']
+  ma_hien_thi varchar(50) [unique, not null, note: 'Mã đơn hiển thị: NS-20261130-001']
+  ma_nguoi_dung varchar(36) [not null]
+  loai_don_hang varchar(20) [not null, default: 'IN_STOCK', note: 'IN_STOCK, PRE_ORDER (tách riêng đơn hàng có sẵn và đặt trước)']
+  ma_dia_chi_giao varchar(36) [note: 'Khóa ngoại tham chiếu sổ địa chỉ ban đầu (ON DELETE SET NULL); dữ liệu vận đơn thực tế lưu độc lập tại các cột snapshot']
+
+  // BẢN CHỤP (SNAPSHOT) ĐỊA CHỈ NHẬN HÀNG - BẢO TOÀN LỊCH SỬ VĨNH VIỄN
+  ten_nguoi_nhan_snapshot varchar(100) [not null, note: 'Snapshot: Họ tên người nhận tại thời điểm đặt']
+  sdt_nguoi_nhan_snapshot varchar(20) [not null, note: 'Snapshot: SĐT người nhận tại thời điểm đặt']
+  dia_chi_giao_snapshot varchar(255) [not null, note: 'Snapshot: Địa chỉ chi tiết số nhà, tên đường']
+  phuong_xa_snapshot varchar(100) [not null, note: 'Snapshot: Phường/Xã']
+  tinh_thanh_pho_snapshot varchar(100) [not null, note: 'Snapshot: Tỉnh/Thành phố']
+
+  ma_voucher varchar(36)
+  tong_tien_hang decimal(12,2) [not null, note: 'Tổng tiền hàng ban đầu (CHECK >= 0)']
+  so_tien_giam_gia decimal(12,2) [not null, default: 0, note: 'CHECK >= 0']
+  phi_van_chuyen decimal(12,2) [not null, default: 0, note: 'CHECK >= 0']
+  tong_thanh_toan decimal(12,2) [not null, note: 'Số tiền thực tế khách cần trả (CHECK >= 0)']
+  tien_coc_da_tra decimal(12,2) [not null, default: 0, note: 'Tiền cọc đã trả nếu là đơn Pre-order (CHECK >= 0)']
+  tien_con_lai_phai_tra decimal(12,2) [not null, default: 0, note: 'Số dư cần tất toán khi hàng về kho hoặc thu hộ COD (CHECK >= 0)']
+  phuong_thuc_thanh_toan varchar(30) [not null, note: 'COD, MOMO (COD > 3.000.000đ yêu cầu OTP; Pre-order bắt buộc MOMO)']
+  trang_thai_thanh_toan varchar(30) [not null, default: 'CHUA_THANH_TOAN', note: 'CHUA_THANH_TOAN, DA_COC, DA_THANH_TOAN, DA_HOAN_TIEN']
+  trang_thai_don_hang varchar(30) [not null, default: 'CHO_XAC_NHAN', note: 'CHO_THANH_TOAN, CHO_XAC_NHAN, DA_XAC_NHAN, DA_DAT_COC, CHO_TAT_TOAN, DANG_DONG_GOI, DANG_GIAO, HOAN_THANH, DA_HUY (Không xóa cứng)']
+  don_vi_van_chuyen varchar(20) [not null, default: 'GHN', note: 'GHN, GHTK']
+  ma_van_don_buu_cuc varchar(100) [note: 'Mã tracking vận chuyển bưu cục (GHN/GHTK)']
+  ma_giao_dich_momo varchar(100) [note: 'Mã giao dịch MoMo (transId) dùng đối soát & hoàn tiền tự động']
+  han_thanh_toan timestamp [note: 'Hạn thanh toán online (20 phút); Cron tự động hủy & hoàn tồn khả dụng nếu quá hạn']
+  han_tat_toan_pre_order timestamp [note: 'Hạn tất toán Pre-order (7 ngày sau khi hàng về kho); Cron tự động hủy cọc nếu quá hạn']
+  ngay_hoan_thanh timestamp [note: 'Thời điểm đơn hàng giao hoàn thành (mốc tính thời hạn 7 ngày đổi trả)']
+  lich_su_trang_thai jsonb [not null, default: '[]', note: 'Timeline lịch sử thay đổi trạng thái đơn hàng dạng JSONB']
+  ghi_chu_don_hang text
+  ngay_tao timestamp [default: `now()`]
+  ngay_cap_nhat timestamp [default: `now()`]
+
+  indexes {
+    (ma_nguoi_dung, trang_thai_don_hang, ngay_tao) [name: 'idx_don_hang_user_status']
+    (trang_thai_don_hang, han_thanh_toan) [name: 'idx_don_hang_cron_online']
+    (loai_don_hang, han_tat_toan_pre_order) [name: 'idx_don_hang_cron_preorder']
+    (ma_van_don_buu_cuc) [name: 'idx_don_hang_tracking']
+  }
+}
+
+Table chi_tiet_don_hang as "Chi Tiết Đơn Hàng" {
+  ma_chi_tiet_don varchar(36) [pk, note: 'Mã chi tiết đơn hàng (UUID)']
+  ma_don_hang varchar(36) [not null, note: 'Liên kết đơn hàng cha (Bảo toàn vĩnh viễn, không xóa cascade)']
+  ma_san_pham varchar(36) [not null, note: 'Sản phẩm đã mua (Sản phẩm không được xóa cứng)']
+  so_luong int [not null, default: 1, note: 'CHECK: so_luong > 0']
+  don_gia_snapshot decimal(12,2) [not null, note: 'Lưu giá tại thời điểm đặt hàng, bất biến với thời gian (CHECK >= 0)']
+  thanh_tien decimal(12,2) [not null, note: 'CHECK >= 0']
+}
+
+// =====================================================================
+// 5. NHÓM ĐỔI TRẢ & ĐÁNH GIÁ (CHUẨN HÓA LIÊN KẾT 1-1 VỚI CHI TIẾT ĐƠN)
+// =====================================================================
+
+Table yeu_cau_doi_tra as "Yêu Cầu Đổi Trả & Hoàn Tiền" {
+  ma_yeu_cau varchar(36) [pk]
+  ma_don_hang varchar(36) [not null]
+  ma_nguoi_dung varchar(36) [not null]
+  ly_do_doi_tra varchar(50) [not null, note: 'GAY_RUNNER, THIEU_PART, MOP_HOP_NANG, GIAO_SAI_HANG']
+  link_video_unboxing text [not null, note: 'Video mở hộp liền mạch từ lúc nguyên seal']
+  link_anh_part_loi text [not null, note: 'Ảnh chụp cận cảnh vỉ part gãy / lỗi']
+  nguyen_vong varchar(30) [not null, note: 'DOI_KIT_MOI, HOAN_TIEN']
+  trang_thai_yeu_cau varchar(30) [not null, default: 'DANG_CHO_DUYET', note: 'DANG_CHO_DUYET, DA_DUYET_DOI_HANG, DA_HOAN_TIEN, TU_CHOI']
+  ma_nhan_vien_kiem_tra varchar(36) [note: 'Nhân viên kho tiếp nhận và kiểm định kiện hàng hoàn trả']
+  ket_qua_kiem_dinh varchar(30) [not null, default: 'CHO_KIEM_TRA', note: 'CHO_KIEM_TRA, NGUYEN_VEN, KHONG_NGUYEN_VEN']
+  da_nhap_kho_loi boolean [not null, default: false, note: 'Đánh dấu đã nhập hàng lỗi về kho lỗi & ghi phiếu NHAP_KHO_LOI']
+  so_tien_hoan decimal(12,2) [default: 0, note: 'CHECK >= 0']
+  ma_hoan_tien_momo varchar(100) [note: 'Mã giao dịch hoàn tiền qua MoMo API']
+  ghi_chu_admin text [note: 'Lý do từ chối hoặc xác nhận từ Admin/Staff']
+  ngay_yeu_cau timestamp [default: `now()`]
+  ngay_xu_ly timestamp [note: 'Thời điểm Staff/Admin hoàn tất xử lý yêu cầu']
+}
+
+Table danh_gia_san_pham as "Đánh Giá Sản Phẩm (Liên kết Chi Tiết Đơn)" {
+  ma_danh_gia varchar(36) [pk]
+  ma_chi_tiet_don varchar(36) [unique, not null, note: 'BẮT BUỘC & DUY NHẤT: Nối 1-1 với chi tiết đơn. Bản thân liên kết này là bằng chứng đã mua hàng']
+  ma_nguoi_dung varchar(36) [not null, note: 'Người viết đánh giá (Backend bắt buộc kiểm tra phải trùng với chủ sở hữu đơn hàng)']
+  so_sao int [not null, note: 'Chấm điểm từ 1 đến 5 sao (CHECK BETWEEN 1 AND 5)']
+  noi_dung_nhan_xet text [note: 'Đánh giá độ sắc nét, biên độ khớp, chất lượng nhựa']
+  link_anh_thanh_pham text [note: 'Ảnh chụp mô hình sau khi ráp hoàn thiện']
+  trang_thai_duyet varchar(30) [not null, default: 'CHO_DUYET', note: 'CHO_DUYET, DA_DUYET, BI_TU_CHOI']
+  ngay_danh_gia timestamp [default: `now()`]
+
+  Note: 'RÀNG BUỘC KỸ THUẬT: 1. Liên kết ma_chi_tiet_don [unique] đảm bảo mỗi sản phẩm mua trong đơn chỉ đánh giá đúng 1 lần. 2. Logic Ứng dụng chịu trách nhiệm xác thực: Đơn hàng cha phải ở trạng thái HOAN_THANH và người gửi request (currentUser) phải đúng là chủ đơn hàng.'
+}
+
+// =====================================================================
+// 6. NHÓM QUẢN LÝ KHO, TIN TỨC & NỘI DUNG (CMS)
+// =====================================================================
+
+Table phieu_nhap_kho as "Phiếu Nhập Kho & Kiểm Kê (Audit Log)" {
+  ma_phieu_nhap varchar(36) [pk]
+  loai_phieu varchar(30) [not null, default: 'NHAP_KHO', note: 'NHAP_KHO, KIEM_KE_DIEU_CHINH, NHAP_KHO_LOI']
+  ma_thuong_hieu_ncc varchar(36) [note: 'Hãng sản xuất cung cấp hàng (NULL nếu là phiếu kiểm kê điều chỉnh hoặc nhập kho lỗi)']
+  ma_nhan_vien_nhap varchar(36) [not null, note: 'Nhân viên thực hiện nhập kho / kiểm kê']
+  tong_tien_nhap decimal(12,2) [not null, default: 0, note: 'CHECK >= 0']
+  ghi_chu_nhap text
+  ly_do_dieu_chinh text [note: 'Lý do điều chỉnh tồn kho khi kiểm kê thực tế']
+  audit_log_kho jsonb [not null, default: '[]', note: 'Nhật ký chi tiết biến động kho dạng JSONB']
+  ngay_nhap_kho timestamp [default: `now()`]
+
+  Note: 'APPEND-ONLY AUDIT LOG: Trigger PostgreSQL (trg_immutable_phieu_nhap_kho) chặn hoàn toàn UPDATE và DELETE vĩnh viễn.'
+}
+
+Table chi_tiet_nhap_kho as "Chi Tiết Nhập Kho & Kiểm Kê" {
+  ma_chi_tiet_nhap varchar(36) [pk]
+  ma_phieu_nhap varchar(36) [not null, note: 'Liên kết phiếu nhập kho (KHÔNG xóa cascade do khóa Audit Log)']
+  ma_san_pham varchar(36) [not null]
+  so_luong_nhap int [not null, default: 0, note: 'CHECK >= 0 (có thể = 0 nếu là phiếu kiểm kê)']
+  so_luong_thuc_dem int [note: 'Số lượng đếm thực tế tại kho khi kiểm kê']
+  chenh_lech int [not null, default: 0, note: 'Biến động chênh lệch tồn kho (dương khi nhập/thừa, âm khi hao hụt)']
+  ton_truoc_bien_dong int [note: 'Tồn kho thực tế trước khi thực hiện phiếu']
+  ton_sau_bien_dong int [note: 'Tồn kho thực tế sau khi thực hiện phiếu']
+  don_gia_nhap decimal(12,2) [not null, default: 0, note: 'CHECK >= 0']
+
+  Note: 'APPEND-ONLY AUDIT LOG: Trigger PostgreSQL (trg_immutable_chi_tiet_nhap_kho) chặn hoàn toàn UPDATE và DELETE vĩnh viễn.'
+}
+
+Table bai_viet_tin_tuc as "Bài Viết Tin Tức & Sự Kiện" {
+  ma_bai_viet varchar(36) [pk]
+  tieu_de varchar(255) [not null]
+  duong_dan_slug varchar(255) [unique, not null]
+  chuyen_muc varchar(50) [not null, note: 'TIN_MO_BAN, HUONG_DAN_RAP, SU_KIEN_WORKSHOP']
+  noi_dung_bai_viet text [not null]
+  anh_bia_url varchar(255)
+  ma_tac_gia varchar(36) [not null]
+  da_xuat_ban boolean [not null, default: true]
+  da_xoa boolean [not null, default: false, note: 'Xóa mềm: cho phép khôi phục bài viết đã xóa']
+  thoi_gian_xoa timestamp [null]
+  ngay_xuat_ban timestamp [default: `now()`]
+
+  indexes {
+    (da_xoa, da_xuat_ban, chuyen_muc) [name: 'idx_bai_viet_chuyen_muc']
+  }
+}
+
+// =====================================================================
+// KHAI BÁO MỐI QUAN HỆ RÀNG BUỘC (24 FOREIGN KEYS / RELATIONSHIPS)
+// =====================================================================
+
+// Người dùng và các thực thể liên quan
+Ref: dia_chi_giao_hang.ma_nguoi_dung > nguoi_dung.ma_nguoi_dung
+Ref: gio_hang.ma_nguoi_dung > nguoi_dung.ma_nguoi_dung [delete: cascade]
+Ref: danh_sach_yeu_thich.ma_nguoi_dung > nguoi_dung.ma_nguoi_dung [delete: cascade]
+Ref: don_hang.ma_nguoi_dung > nguoi_dung.ma_nguoi_dung
+Ref: yeu_cau_doi_tra.ma_nguoi_dung > nguoi_dung.ma_nguoi_dung
+Ref: yeu_cau_doi_tra.ma_nhan_vien_kiem_tra > nguoi_dung.ma_nguoi_dung
+Ref: danh_gia_san_pham.ma_nguoi_dung > nguoi_dung.ma_nguoi_dung
+Ref: bai_viet_tin_tuc.ma_tac_gia > nguoi_dung.ma_nguoi_dung
+Ref: phieu_nhap_kho.ma_nhan_vien_nhap > nguoi_dung.ma_nguoi_dung
+
+// Danh mục và Sản phẩm
+Ref: danh_muc.ma_danh_muc_cha > danh_muc.ma_danh_muc
+Ref: san_pham.ma_thuong_hieu > thuong_hieu.ma_thuong_hieu
+Ref: san_pham.ma_danh_muc > danh_muc.ma_danh_muc
+Ref: hinh_anh_san_pham.ma_san_pham > san_pham.ma_san_pham [delete: cascade]
+Ref: gio_hang.ma_san_pham > san_pham.ma_san_pham [delete: cascade]
+Ref: danh_sach_yeu_thich.ma_san_pham > san_pham.ma_san_pham [delete: cascade]
+
+// Đơn hàng và Chi tiết (Bảo vệ dữ liệu lịch sử)
+Ref: don_hang.ma_dia_chi_giao > dia_chi_giao_hang.ma_dia_chi [delete: set null]
+Ref: don_hang.ma_voucher > ma_giam_gia.ma_voucher
+Ref: chi_tiet_don_hang.ma_don_hang > don_hang.ma_don_hang
+Ref: chi_tiet_don_hang.ma_san_pham > san_pham.ma_san_pham
+Ref: yeu_cau_doi_tra.ma_don_hang > don_hang.ma_don_hang
+
+// RÀNG BUỘC ĐÁNH GIÁ SẢN PHẨM: NỐI 1 - 1 TRỰC TIẾP VÀO DÒNG CHI TIẾT ĐƠN HÀNG
+Ref: danh_gia_san_pham.ma_chi_tiet_don - chi_tiet_don_hang.ma_chi_tiet_don
+
+// Nhập kho & Kiểm kê (Audit Log bất biến - không xóa cascade)
+Ref: phieu_nhap_kho.ma_thuong_hieu_ncc > thuong_hieu.ma_thuong_hieu
+Ref: chi_tiet_nhap_kho.ma_phieu_nhap > phieu_nhap_kho.ma_phieu_nhap
+Ref: chi_tiet_nhap_kho.ma_san_pham > san_pham.ma_san_pham

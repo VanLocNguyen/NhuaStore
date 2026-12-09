@@ -1,8 +1,9 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from './AuthContext';
 
 const CART_STORAGE_KEY = 'nhua_guest_cart';
+const BUY_NOW_STORAGE_KEY = 'nhua_buy_now_item';
 const COMPARE_STORAGE_KEY = 'nhua_compare_ids';
 const WISHLIST_STORAGE_KEY = 'nhua_guest_wishlist';
 const RECENT_STORAGE_KEY = 'nhua_recently_viewed';
@@ -12,6 +13,7 @@ const CartContext = createContext(null);
 export function CartProvider({ children }) {
   const { isAuthenticated } = useAuth();
   const [toastMsg, setToastMsg] = useState('');
+  const toastTimerRef = useRef(null);
 
   const [cartItems, setCartItems] = useState(() => {
     try {
@@ -22,7 +24,24 @@ export function CartProvider({ children }) {
     }
   });
 
-  const [buyNowItem, setBuyNowItem] = useState(null);
+  const [buyNowItem, setBuyNowItemState] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(BUY_NOW_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const setBuyNowItem = useCallback((item) => {
+    setBuyNowItemState(item);
+    try {
+      if (item) sessionStorage.setItem(BUY_NOW_STORAGE_KEY, JSON.stringify(item));
+      else sessionStorage.removeItem(BUY_NOW_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const [compareIds, setCompareIds] = useState(() => {
     try {
@@ -51,29 +70,33 @@ export function CartProvider({ children }) {
     }
   });
 
-  const showToast = (msg) => {
+  const showToast = useCallback((msg) => {
     setToastMsg(msg);
-    clearTimeout(window.__nhuaToastTimer);
-    window.__nhuaToastTimer = setTimeout(() => setToastMsg(''), 2600);
-  };
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMsg(''), 3000);
+  }, []);
 
-  const fetchServerCart = async () => {
+  useEffect(() => () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+  }, []);
+
+  const fetchServerCart = useCallback(async () => {
     try {
       const res = await api.get('/cart');
       setCartItems(res.data?.data || []);
     } catch {
       // ignore if offline
     }
-  };
+  }, []);
 
-  const fetchServerWishlist = async () => {
+  const fetchServerWishlist = useCallback(async () => {
     try {
       const res = await api.get('/wishlist');
       setWishlistItems(res.data?.data || []);
     } catch {
       // ignore if offline
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -90,7 +113,7 @@ export function CartProvider({ children }) {
         setWishlistItems([]);
       }
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, fetchServerCart, fetchServerWishlist]);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -164,12 +187,17 @@ export function CartProvider({ children }) {
   };
 
   const clearCart = async () => {
-    if (isAuthenticated) {
-      await api.delete('/cart');
-      setCartItems([]);
-    } else {
-      localStorage.removeItem(CART_STORAGE_KEY);
-      setCartItems([]);
+    try {
+      if (isAuthenticated) {
+        await api.delete('/cart');
+        setCartItems([]);
+      } else {
+        localStorage.removeItem(CART_STORAGE_KEY);
+        setCartItems([]);
+      }
+      showToast('Đã làm trống giỏ hàng');
+    } catch (err) {
+      showToast(err?.response?.data?.message || 'Không thể làm trống giỏ hàng');
     }
   };
 
@@ -180,7 +208,11 @@ export function CartProvider({ children }) {
       try {
         const res = await api.post(`/wishlist/${id}`);
         await fetchServerWishlist();
-        showToast(res.data?.data?.liked ? `Đã lưu "${product.ten_san_pham}" vào Yêu thích` : `Đã bỏ "${product.ten_san_pham}" khỏi Yêu thích`);
+        showToast(
+          res.data?.data?.liked
+            ? `Đã lưu "${product.ten_san_pham}" vào Yêu thích`
+            : `Đã bỏ "${product.ten_san_pham}" khỏi Yêu thích`
+        );
       } catch (err) {
         showToast(err?.response?.data?.message || 'Không thể cập nhật Yêu thích');
       }
@@ -211,7 +243,7 @@ export function CartProvider({ children }) {
     });
   };
 
-  const recordRecentlyViewed = (product) => {
+  const recordRecentlyViewed = useCallback((product) => {
     if (!product?.ma_san_pham) return;
     setRecentlyViewed((prev) => {
       const cleaned = prev.filter((p) => p.ma_san_pham !== product.ma_san_pham);
@@ -238,7 +270,7 @@ export function CartProvider({ children }) {
         ...cleaned,
       ].slice(0, 8);
     });
-  };
+  }, []);
 
   const wishlistIds = wishlistItems.map((i) => i.ma_san_pham);
   const totalCount = cartItems.reduce((sum, item) => sum + Number(item.so_luong || 0), 0);
@@ -269,7 +301,7 @@ export function CartProvider({ children }) {
     >
       {children}
       {toastMsg && (
-        <div className="fixed bottom-5 left-5 z-50 rounded-md border border-brand-orange/40 bg-brand-navy px-4 py-2.5 text-xs font-semibold text-white shadow-xl">
+        <div className="fixed bottom-5 left-5 z-50 max-w-sm rounded-md border border-brand-orange/40 bg-brand-navy px-4 py-2.5 text-xs font-semibold text-white shadow-xl">
           {toastMsg}
         </div>
       )}

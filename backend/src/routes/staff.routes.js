@@ -2,12 +2,14 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../config/db');
 const { requireAuth, requireRoles } = require('../middlewares/auth.middleware');
-const { ROLES, ORDER_STATUS, PAYMENT_STATUS } = require('../config/constants');
+const { ROLES, RULES, ORDER_STATUS, PAYMENT_STATUS } = require('../config/constants');
 const { createShippingOrder } = require('../services/shipping.service');
 const { sendSuccess, sendError } = require('../utils/response');
 
 const router = express.Router();
 router.use(requireAuth, requireRoles(ROLES.STAFF, ROLES.ADMIN));
+
+const VALID_ARTICLE_CATEGORIES = ['TIN_MO_BAN', 'HUONG_DAN_RAP', 'SU_KIEN_WORKSHOP'];
 
 /**
  * GET /api/staff/orders — Danh sách đơn hàng vận hành kèm chi tiết
@@ -56,38 +58,13 @@ router.get('/orders', async (req, res, next) => {
 
 /**
  * PATCH /api/staff/orders/:id/step — Quy trình 2.5.7: Xử lý đơn hàng 4 bước (tồn kho 2 lớp)
- * step: 'CONFIRM' (B1) | 'PACK' (B2) | 'SHIP' (B3: gọi GHN/GHTK + trừ physical_stock) | 'COMPLETE' (B4)
+ * step: 'CONFIRM' (B1) | 'PACK' (B2) | 'SHIP' (B3: khóa dòng + trừ physical_stock + gọi GHN/GHTK) | 'COMPLETE' (B4)
  */
 router.patch('/orders/:id/step', async (req, res, next) => {
   try {
-    const { step, ghi_chu = '' } = req.body;
+    const { step, ghi_chu = '', ma_van_don_thu_cong } = req.body;
     if (!['CONFIRM', 'PACK', 'SHIP', 'COMPLETE'].includes(step)) {
       return sendError(res, 'Bước xử lý không hợp lệ (CONFIRM, PACK, SHIP, COMPLETE).', 400);
-    }
-
-    // Nếu là B3 (SHIP), lấy dữ liệu trước để gọi API GHN/GHTK tạo mã vận đơn thực tế
-    let shippingResult = null;
-    if (step === 'SHIP') {
-      const ordRes = await db.query(`SELECT * FROM don_hang WHERE ma_don_hang = $1`, [req.params.id]);
-      if (ordRes.rows.length === 0) return sendError(res, 'Không tìm thấy đơn hàng.', 404);
-      const order = ordRes.rows[0];
-      if (order.trang_thai_don_hang !== ORDER_STATUS.PACKING) {
-        return sendError(res, 'Đơn hàng phải ở trạng thái ĐANG_ĐÓNG_GÓI trước khi bàn giao vận chuyển.', 400);
-      }
-
-      const itemsRes = await db.query(
-        `SELECT ctdh.*, sp.ten_san_pham
-         FROM chi_tiet_don_hang ctdh
-         JOIN san_pham sp ON sp.ma_san_pham = ctdh.ma_san_pham
-         WHERE ctdh.ma_don_hang = $1`,
-        [order.ma_don_hang]
-      );
-
-      shippingResult = await createShippingOrder({
-        carrier: order.don_vi_van_chuyen || 'GHN',
-        order,
-        items: itemsRes.rows,
-      });
     }
 
     const txResult = await db.withTransaction(async (client) => {
@@ -99,7 +76,7 @@ router.patch('/orders/:id/step', async (req, res, next) => {
 
       const order = rows[0];
       const { rows: items } = await client.query(
-        `SELECT ctdh.*, sp.ten_san_pham, sp.so_luong_ton_kho
+        `SELECT ctdh.*, sp.ten_san_pham, sp.so_luong_ton_kho, sp.so_luong_kha_dung, sp.la_pre_order
          FROM chi_tiet_don_hang ctdh
          JOIN san_pham sp ON sp.ma_san_pham = ctdh.ma_san_pham
          WHERE ctdh.ma_don_hang = $1
@@ -109,12 +86,12 @@ router.patch('/orders/:id/step', async (req, res, next) => {
 
       let nextStatus = order.trang_thai_don_hang;
       let note = '';
+      let trackingCode = null;
 
       if (step === 'CONFIRM') {
         if (order.trang_thai_don_hang !== ORDER_STATUS.PENDING_CONFIRM) {
           return { ok: false, status: 400, message: 'Đơn hàng không ở trạng thái Chờ xác nhận.' };
         }
-        // Kiểm tra tồn thực tế đủ hàng mới xác nhận
         for (const it of items) {
           if (Number(it.so_luong_ton_kho) < Number(it.so_luong)) {
             return {
@@ -136,22 +113,60 @@ router.patch('/orders/:id/step', async (req, res, next) => {
         if (order.trang_thai_don_hang !== ORDER_STATUS.PACKING) {
           return { ok: false, status: 400, message: 'Đơn hàng phải ở trạng thái ĐANG_ĐÓNG_GÓI.' };
         }
-        // Trừ tồn thực tế (physical_stock) khi xuất kho giao vận!
+
+        // Khóa & kiểm tra tồn thực tế TRƯỚC khi gọi API tạo vận đơn (chống tạo vận đơn mồ côi)
+        const lockedProducts = [];
         for (const it of items) {
           const spLock = await client.query(
-            `SELECT so_luong_ton_kho FROM san_pham WHERE ma_san_pham = $1 FOR UPDATE`,
+            `SELECT ma_san_pham, ten_san_pham, so_luong_ton_kho, so_luong_kha_dung, la_pre_order
+             FROM san_pham WHERE ma_san_pham = $1 FOR UPDATE`,
             [it.ma_san_pham]
           );
-          if (Number(spLock.rows[0].so_luong_ton_kho) < Number(it.so_luong)) {
+          const sp = spLock.rows[0];
+          if (!sp || Number(sp.so_luong_ton_kho) < Number(it.so_luong)) {
             return { ok: false, status: 409, message: `Không đủ tồn thực tế để xuất kho "${it.ten_san_pham}".` };
           }
+          lockedProducts.push({ sp, qty: Number(it.so_luong) });
+        }
+
+        // Lấy thông tin địa chỉ (nếu có mã quận/phường GHN) và tạo vận đơn
+        let address = null;
+        if (order.ma_dia_chi_giao) {
+          const addrRes = await client.query(
+            `SELECT ma_tinh_ghn, ma_quan_ghn, ma_phuong_ghn FROM dia_chi_giao_hang WHERE ma_dia_chi = $1`,
+            [order.ma_dia_chi_giao]
+          );
+          address = addrRes.rows[0] || null;
+        }
+
+        if (ma_van_don_thu_cong && String(ma_van_don_thu_cong).trim()) {
+          trackingCode = String(ma_van_don_thu_cong).trim();
+        } else {
+          const shippingResult = await createShippingOrder({
+            carrier: order.don_vi_van_chuyen || 'GHN',
+            order,
+            items,
+            address,
+          });
+          trackingCode = shippingResult?.trackingCode || null;
+        }
+
+        // Trừ tồn thực tế & giữ bất biến so_luong_kha_dung <= so_luong_ton_kho (đặc biệt cho đơn Pre-order đã tất toán)
+        for (const { sp, qty } of lockedProducts) {
+          const nextPhysical = Number(sp.so_luong_ton_kho) - qty;
+          const nextAvailable = Math.min(Number(sp.so_luong_kha_dung), nextPhysical);
           await client.query(
-            `UPDATE san_pham SET so_luong_ton_kho = so_luong_ton_kho - $1 WHERE ma_san_pham = $2`,
-            [it.so_luong, it.ma_san_pham]
+            `UPDATE san_pham
+             SET so_luong_ton_kho = $1,
+                 so_luong_kha_dung = $2,
+                 trang_thai_hang = CASE WHEN la_pre_order = false AND $2 <= 0 THEN 'HET_HANG' ELSE trang_thai_hang END
+             WHERE ma_san_pham = $3`,
+            [nextPhysical, nextAvailable, sp.ma_san_pham]
           );
         }
+
         nextStatus = ORDER_STATUS.SHIPPING;
-        note = `B3: Xuất kho trừ tồn thực tế & bàn giao ${order.don_vi_van_chuyen} (Mã vận đơn: ${shippingResult?.trackingCode || 'N/A'})`;
+        note = `B3: Xuất kho trừ tồn thực tế & bàn giao ${order.don_vi_van_chuyen} (Mã vận đơn: ${trackingCode || 'N/A'})`;
       } else if (step === 'COMPLETE') {
         if (order.trang_thai_don_hang !== ORDER_STATUS.SHIPPING) {
           return { ok: false, status: 400, message: 'Đơn hàng phải ở trạng thái ĐANG_GIAO.' };
@@ -179,7 +194,7 @@ router.patch('/orders/:id/step', async (req, res, next) => {
          RETURNING *`,
         [
           nextStatus,
-          shippingResult?.trackingCode || null,
+          trackingCode,
           step === 'COMPLETE',
           PAYMENT_STATUS.PAID,
           JSON.stringify([historyEntry]),
@@ -216,8 +231,8 @@ router.post('/inventory/import', async (req, res, next) => {
       for (const it of items) {
         const qty = Number(it.so_luong_nhap);
         const price = Number(it.don_gia_nhap || 0);
-        if (!it.ma_san_pham || qty <= 0) {
-          throw Object.assign(new Error('Số lượng nhập phải lớn hơn 0.'), { statusCode: 400 });
+        if (!it.ma_san_pham || !Number.isInteger(qty) || qty <= 0 || Number.isNaN(price) || price < 0) {
+          throw Object.assign(new Error('Số lượng nhập phải là số nguyên dương và đơn giá >= 0.'), { statusCode: 400 });
         }
 
         const { rows } = await client.query(
@@ -295,7 +310,7 @@ router.post('/inventory/import', async (req, res, next) => {
 router.post('/inventory/audit', async (req, res, next) => {
   try {
     const { ly_do_dieu_chinh, items = [] } = req.body;
-    if (!ly_do_dieu_chinh || !Array.isArray(items) || items.length === 0) {
+    if (!ly_do_dieu_chinh || !String(ly_do_dieu_chinh).trim() || !Array.isArray(items) || items.length === 0) {
       return sendError(res, 'Bắt buộc nhập giải trình lý do kiểm kê và danh sách số đếm thực tế.', 400);
     }
 
@@ -306,27 +321,35 @@ router.post('/inventory/audit', async (req, res, next) => {
 
       for (const it of items) {
         const actualCount = Number(it.so_luong_thuc_dem);
-        if (!it.ma_san_pham || Number.isNaN(actualCount) || actualCount < 0) {
-          throw Object.assign(new Error('Số đếm thực tế phải >= 0.'), { statusCode: 400 });
+        if (!it.ma_san_pham || !Number.isInteger(actualCount) || actualCount < 0) {
+          throw Object.assign(new Error('Số đếm thực tế phải là số nguyên >= 0.'), { statusCode: 400 });
         }
 
         const { rows } = await client.query(
-          `SELECT ma_san_pham, ten_san_pham, so_luong_ton_kho, so_luong_kha_dung
+          `SELECT ma_san_pham, ten_san_pham, so_luong_ton_kho, so_luong_kha_dung, la_pre_order, trang_thai_hang
            FROM san_pham WHERE ma_san_pham = $1 FOR UPDATE`,
           [it.ma_san_pham]
         );
-        if (rows.length === 0) continue;
+        if (rows.length === 0) {
+          throw Object.assign(new Error(`Không tìm thấy sản phẩm ${it.ma_san_pham}.`), { statusCode: 404 });
+        }
 
         const sp = rows[0];
         const beforePhysical = Number(sp.so_luong_ton_kho);
         const delta = actualCount - beforePhysical;
-        const nextAvailable = Math.max(0, Number(sp.so_luong_kha_dung) + delta);
+        const nextAvailable = Math.min(actualCount, Math.max(0, Number(sp.so_luong_kha_dung) + delta));
+
+        let nextStatus = sp.trang_thai_hang;
+        if (!sp.la_pre_order) {
+          if (nextAvailable <= 0) nextStatus = 'HET_HANG';
+          else if (sp.trang_thai_hang === 'HET_HANG') nextStatus = 'CO_SAN';
+        }
 
         await client.query(
           `UPDATE san_pham
-           SET so_luong_ton_kho = $1, so_luong_kha_dung = $2
-           WHERE ma_san_pham = $3`,
-          [actualCount, nextAvailable, sp.ma_san_pham]
+           SET so_luong_ton_kho = $1, so_luong_kha_dung = $2, trang_thai_hang = $3
+           WHERE ma_san_pham = $4`,
+          [actualCount, nextAvailable, nextStatus, sp.ma_san_pham]
         );
 
         prepared.push({
@@ -342,9 +365,13 @@ router.post('/inventory/audit', async (req, res, next) => {
           physical_before: beforePhysical,
           actual_counted: actualCount,
           delta,
-          reason: ly_do_dieu_chinh,
+          reason: String(ly_do_dieu_chinh).trim(),
           at: new Date().toISOString(),
         });
+      }
+
+      if (prepared.length === 0) {
+        throw Object.assign(new Error('Không có sản phẩm hợp lệ để lập phiếu kiểm kê.'), { statusCode: 400 });
       }
 
       const { rows: phieuRows } = await client.query(
@@ -352,7 +379,7 @@ router.post('/inventory/audit', async (req, res, next) => {
            ma_phieu_nhap, loai_phieu, ma_nhan_vien_nhap, tong_tien_nhap, ly_do_dieu_chinh, audit_log_kho
          ) VALUES ($1, 'KIEM_KE_DIEU_CHINH', $2, 0, $3, $4::jsonb)
          RETURNING *`,
-        [phieuId, req.user.ma_nguoi_dung, ly_do_dieu_chinh, JSON.stringify(auditEntries)]
+        [phieuId, req.user.ma_nguoi_dung, String(ly_do_dieu_chinh).trim(), JSON.stringify(auditEntries)]
       );
 
       for (const p of prepared) {
@@ -374,6 +401,22 @@ router.post('/inventory/audit', async (req, res, next) => {
   }
 });
 
+router.get('/inventory/low-stock', async (req, res, next) => {
+  try {
+    const threshold = Math.max(1, Number(req.query.threshold || RULES.LOW_STOCK_THRESHOLD));
+    const { rows } = await db.query(
+      `SELECT ma_san_pham, ten_san_pham, ma_thuong_hieu, so_luong_ton_kho, so_luong_kha_dung, so_luong_kho_loi, trang_thai_hang
+       FROM san_pham
+       WHERE da_xoa = false AND la_pre_order = false AND so_luong_kha_dung <= $1
+       ORDER BY so_luong_kha_dung ASC, ten_san_pham ASC`,
+      [threshold]
+    );
+    return sendSuccess(res, { threshold, items: rows }, 'Lấy danh sách cảnh báo tồn kho thấp thành công.');
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get('/inventory/audit-logs', async (req, res, next) => {
   try {
     const { rows } = await db.query(
@@ -384,7 +427,28 @@ router.get('/inventory/audit-logs', async (req, res, next) => {
        ORDER BY pnk.ngay_nhap_kho DESC
        LIMIT 100`
     );
-    return sendSuccess(res, rows, 'Lấy nhật ký kho bất biến thành công.');
+
+    if (rows.length === 0) return sendSuccess(res, [], 'Lấy nhật ký kho bất biến thành công.');
+
+    const phieuIds = rows.map((r) => r.ma_phieu_nhap);
+    const { rows: details } = await db.query(
+      `SELECT ct.*, sp.ten_san_pham
+       FROM chi_tiet_nhap_kho ct
+       JOIN san_pham sp ON sp.ma_san_pham = ct.ma_san_pham
+       WHERE ct.ma_phieu_nhap = ANY($1::varchar[])`,
+      [phieuIds]
+    );
+    const byPhieu = details.reduce((acc, d) => {
+      if (!acc[d.ma_phieu_nhap]) acc[d.ma_phieu_nhap] = [];
+      acc[d.ma_phieu_nhap].push(d);
+      return acc;
+    }, {});
+
+    return sendSuccess(
+      res,
+      rows.map((r) => ({ ...r, chi_tiet: byPhieu[r.ma_phieu_nhap] || [] })),
+      'Lấy nhật ký kho bất biến thành công.'
+    );
   } catch (err) {
     return next(err);
   }
@@ -415,33 +479,65 @@ router.patch('/returns/:id/inspect', async (req, res, next) => {
       return sendError(res, 'Kết quả kiểm định phải là NGUYEN_VEN hoặc KHONG_NGUYEN_VEN.', 400);
     }
 
-    const updated = await db.withTransaction(async (client) => {
+    const txResult = await db.withTransaction(async (client) => {
       const { rows } = await client.query(
         `SELECT * FROM yeu_cau_doi_tra WHERE ma_yeu_cau = $1 FOR UPDATE`,
         [req.params.id]
       );
-      if (rows.length === 0) return null;
+      if (rows.length === 0) return { ok: false, status: 404, message: 'Không tìm thấy yêu cầu đổi trả.' };
 
       const reqItem = rows[0];
+      if (reqItem.trang_thai_yeu_cau !== 'DANG_CHO_DUYET') {
+        return {
+          ok: false,
+          status: 400,
+          message: 'Phiếu đổi trả đã được xử lý xong, không thể kiểm định lại.',
+        };
+      }
+      if (reqItem.ket_qua_kiem_dinh) {
+        return {
+          ok: false,
+          status: 409,
+          message: 'Phiếu đổi trả này đã có kết quả kiểm định trước đó.',
+        };
+      }
+
       const isOk = ket_qua_kiem_dinh === 'NGUYEN_VEN';
 
       if (isOk && !reqItem.da_nhap_kho_loi) {
         const { rows: orderItems } = await client.query(
-          `SELECT ma_san_pham, so_luong FROM chi_tiet_don_hang WHERE ma_don_hang = $1`,
+          `SELECT ma_san_pham, so_luong FROM chi_tiet_don_hang WHERE ma_don_hang = $1 ORDER BY ma_san_pham`,
           [reqItem.ma_don_hang]
         );
         const phieuId = uuidv4();
         const audit = [];
+        const preparedDefective = [];
 
         for (const oi of orderItems) {
-          await client.query(
-            `UPDATE san_pham SET so_luong_kho_loi = so_luong_kho_loi + $1 WHERE ma_san_pham = $2`,
-            [oi.so_luong, oi.ma_san_pham]
+          const spLock = await client.query(
+            `SELECT ma_san_pham, ten_san_pham, so_luong_kho_loi FROM san_pham WHERE ma_san_pham = $1 FOR UPDATE`,
+            [oi.ma_san_pham]
           );
+          const beforeDefect = Number(spLock.rows[0]?.so_luong_kho_loi || 0);
+          const afterDefect = beforeDefect + Number(oi.so_luong);
+
+          await client.query(
+            `UPDATE san_pham SET so_luong_kho_loi = $1 WHERE ma_san_pham = $2`,
+            [afterDefect, oi.ma_san_pham]
+          );
+          preparedDefective.push({
+            ma_san_pham: oi.ma_san_pham,
+            qty: Number(oi.so_luong),
+            beforeDefect,
+            afterDefect,
+          });
           audit.push({
             action: 'NHAP_KHO_LOI',
             ma_san_pham: oi.ma_san_pham,
-            so_luong: oi.so_luong,
+            ten_san_pham: spLock.rows[0]?.ten_san_pham,
+            so_luong: Number(oi.so_luong),
+            kho_loi_before: beforeDefect,
+            kho_loi_after: afterDefect,
             ma_yeu_cau: reqItem.ma_yeu_cau,
             at: new Date().toISOString(),
           });
@@ -452,6 +548,16 @@ router.patch('/returns/:id/inspect', async (req, res, next) => {
            VALUES ($1, 'NHAP_KHO_LOI', $2, $3, $4::jsonb)`,
           [phieuId, req.user.ma_nguoi_dung, `Nhập kho lỗi từ phiếu đổi trả ${reqItem.ma_yeu_cau}`, JSON.stringify(audit)]
         );
+
+        for (const d of preparedDefective) {
+          await client.query(
+            `INSERT INTO chi_tiet_nhap_kho (
+               ma_chi_tiet_nhap, ma_phieu_nhap, ma_san_pham, so_luong_nhap,
+               chenh_lech, ton_truoc_bien_dong, ton_sau_bien_dong, don_gia_nhap
+             ) VALUES ($1, $2, $3, $4, $4, $5, $6, 0)`,
+            [uuidv4(), phieuId, d.ma_san_pham, d.qty, d.beforeDefect, d.afterDefect]
+          );
+        }
       }
 
       const { rows: resRows } = await client.query(
@@ -468,22 +574,25 @@ router.patch('/returns/:id/inspect', async (req, res, next) => {
           req.user.ma_nguoi_dung,
           ket_qua_kiem_dinh,
           isOk,
-          ghi_chu || (isOk ? 'Nhân viên kiểm định đạt — đã nhập kho lỗi, chuyển Admin duyệt' : 'Từ chối: sản phẩm không nguyên vẹn (đã bóc seal runner / dán keo / sơn lỗi)'),
+          String(ghi_chu || '').trim() ||
+            (isOk
+              ? 'Nhân viên kiểm định đạt — đã nhập kho lỗi, chuyển Admin duyệt'
+              : 'Từ chối: sản phẩm không nguyên vẹn (đã bóc seal runner / dán keo / sơn lỗi)'),
           req.params.id,
         ]
       );
-      return resRows[0];
+      return { ok: true, data: resRows[0] };
     });
 
-    if (!updated) return sendError(res, 'Không tìm thấy yêu cầu đổi trả.', 404);
-    return sendSuccess(res, updated, 'Đã lưu kết quả kiểm định hàng đổi trả.');
+    if (!txResult.ok) return sendError(res, txResult.message, txResult.status);
+    return sendSuccess(res, txResult.data, 'Đã lưu kết quả kiểm định hàng đổi trả.');
   } catch (err) {
     return next(err);
   }
 });
 
 /**
- * Biên tập bài viết WYSIWYG (Tin tức, Sự kiện, Hướng dẫn lắp ráp)
+ * Biên tập bài viết (Tin tức, Sự kiện, Hướng dẫn lắp ráp)
  */
 router.get('/articles', async (req, res, next) => {
   try {
@@ -502,12 +611,24 @@ router.post('/articles', async (req, res, next) => {
     if (!tieu_de || !duong_dan_slug || !chuyen_muc || !noi_dung_bai_viet) {
       return sendError(res, 'Vui lòng nhập đầy đủ tiêu đề, slug, chuyên mục và nội dung.', 400);
     }
+    if (!VALID_ARTICLE_CATEGORIES.includes(chuyen_muc)) {
+      return sendError(res, `Chuyên mục phải thuộc: ${VALID_ARTICLE_CATEGORIES.join(', ')}.`, 400);
+    }
     const { rows } = await db.query(
       `INSERT INTO bai_viet_tin_tuc (
          ma_bai_viet, tieu_de, duong_dan_slug, chuyen_muc, noi_dung_bai_viet, anh_bia_url, ma_tac_gia, da_xuat_ban
        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`,
-      [uuidv4(), tieu_de, duong_dan_slug, chuyen_muc, noi_dung_bai_viet, anh_bia_url || null, req.user.ma_nguoi_dung, Boolean(da_xuat_ban)]
+      [
+        uuidv4(),
+        String(tieu_de).trim(),
+        String(duong_dan_slug).trim(),
+        chuyen_muc,
+        noi_dung_bai_viet,
+        anh_bia_url ? String(anh_bia_url).trim() : null,
+        req.user.ma_nguoi_dung,
+        Boolean(da_xuat_ban),
+      ]
     );
     return sendSuccess(res, rows[0], 'Tạo bài viết thành công.', 201);
   } catch (err) {
@@ -517,17 +638,30 @@ router.post('/articles', async (req, res, next) => {
 
 router.put('/articles/:id', async (req, res, next) => {
   try {
-    const { tieu_de, chuyen_muc, noi_dung_bai_viet, anh_bia_url, da_xuat_ban } = req.body;
+    const { tieu_de, duong_dan_slug, chuyen_muc, noi_dung_bai_viet, anh_bia_url, da_xuat_ban } = req.body;
+    if (chuyen_muc && !VALID_ARTICLE_CATEGORIES.includes(chuyen_muc)) {
+      return sendError(res, `Chuyên mục phải thuộc: ${VALID_ARTICLE_CATEGORIES.join(', ')}.`, 400);
+    }
     const { rows } = await db.query(
       `UPDATE bai_viet_tin_tuc
        SET tieu_de = COALESCE($1, tieu_de),
-           chuyen_muc = COALESCE($2, chuyen_muc),
-           noi_dung_bai_viet = COALESCE($3, noi_dung_bai_viet),
-           anh_bia_url = COALESCE($4, anh_bia_url),
-           da_xuat_ban = COALESCE($5, da_xuat_ban)
-       WHERE ma_bai_viet = $6 AND da_xoa = false
+           duong_dan_slug = COALESCE($2, duong_dan_slug),
+           chuyen_muc = COALESCE($3, chuyen_muc),
+           noi_dung_bai_viet = COALESCE($4, noi_dung_bai_viet),
+           anh_bia_url = CASE WHEN $5::boolean THEN $6 ELSE anh_bia_url END,
+           da_xuat_ban = COALESCE($7, da_xuat_ban)
+       WHERE ma_bai_viet = $8 AND da_xoa = false
        RETURNING *`,
-      [tieu_de || null, chuyen_muc || null, noi_dung_bai_viet || null, anh_bia_url ?? null, da_xuat_ban ?? null, req.params.id]
+      [
+        tieu_de ? String(tieu_de).trim() : null,
+        duong_dan_slug ? String(duong_dan_slug).trim() : null,
+        chuyen_muc || null,
+        noi_dung_bai_viet || null,
+        anh_bia_url !== undefined,
+        anh_bia_url ? String(anh_bia_url).trim() : null,
+        da_xuat_ban ?? null,
+        req.params.id,
+      ]
     );
     if (rows.length === 0) return sendError(res, 'Không tìm thấy bài viết.', 404);
     return sendSuccess(res, rows[0], 'Cập nhật bài viết thành công.');
@@ -538,10 +672,11 @@ router.put('/articles/:id', async (req, res, next) => {
 
 router.delete('/articles/:id', async (req, res, next) => {
   try {
-    await db.query(
-      `UPDATE bai_viet_tin_tuc SET da_xoa = true, thoi_gian_xoa = NOW() WHERE ma_bai_viet = $1`,
+    const { rowCount } = await db.query(
+      `UPDATE bai_viet_tin_tuc SET da_xoa = true, thoi_gian_xoa = NOW() WHERE ma_bai_viet = $1 AND da_xoa = false`,
       [req.params.id]
     );
+    if (rowCount === 0) return sendError(res, 'Không tìm thấy bài viết để xóa.', 404);
     return sendSuccess(res, null, 'Đã xóa mềm bài viết.');
   } catch (err) {
     return next(err);

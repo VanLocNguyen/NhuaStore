@@ -67,8 +67,13 @@ export default function Footer() {
           <h3 className="text-sm font-bold text-white">Hỗ trợ &amp; Chính sách</h3>
           <ul className="mt-4 space-y-2.5 text-neutral-400">
             <li>
-              <Link to="/tin-tuc" className="transition hover:text-brand-orange">
-                Quy định đổi trả (Yêu cầu video mở hộp)
+              <Link to="/cua-hang" className="transition hover:text-brand-orange">
+                Showroom, Hotline &amp; Bản đồ cửa hàng
+              </Link>
+            </li>
+            <li>
+              <Link to="/chinh-sach" className="transition hover:text-brand-orange">
+                Bảo hành Runner &amp; Đổi trả 7 ngày (Video Unboxing)
               </Link>
             </li>
             <li>

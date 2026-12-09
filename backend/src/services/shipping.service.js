@@ -1,55 +1,94 @@
 const axios = require('axios');
 
+const DEFAULT_SHIPPING_FEE_VND = 30000;
+
+function isConfiguredSecret(val) {
+  return Boolean(val && !String(val).startsWith('your_'));
+}
+
 /**
- * Tính phí vận chuyển trực tiếp qua GHN hoặc GHTK API.
+ * Tính phí vận chuyển trực tiếp qua GHN hoặc GHTK API (có fallback 30.000đ khi chưa cấu hình API/mã địa giới).
  */
-async function calculateShippingFee({ carrier = 'GHN', toDistrictId, toWardCode, province, ward, weightGram = 800, insuranceValue = 0 }) {
-  if (carrier === 'GHN') {
+async function calculateShippingFee({
+  carrier = 'GHN',
+  toDistrictId,
+  toWardCode,
+  province,
+  ward,
+  weightGram = 800,
+  insuranceValue = 0,
+}) {
+  const normalizedCarrier = String(carrier || 'GHN').toUpperCase();
+
+  if (normalizedCarrier === 'GHN') {
     const baseUrl = process.env.GHN_BASE_URL || 'https://dev-online-gateway.ghn.vn/shiip/public-api';
-    if (!process.env.GHN_TOKEN || !process.env.GHN_SHOP_ID) {
-      throw new Error('Thiếu cấu hình GHN_TOKEN hoặc GHN_SHOP_ID trong .env');
+    const hasCreds = isConfiguredSecret(process.env.GHN_TOKEN) && isConfiguredSecret(process.env.GHN_SHOP_ID);
+    const hasGeoIds = Number(toDistrictId) > 0 && Boolean(toWardCode && String(toWardCode).trim());
+
+    if (!hasCreds || !hasGeoIds) {
+      return {
+        carrier: 'GHN',
+        fee: DEFAULT_SHIPPING_FEE_VND,
+        estimated: true,
+        note: 'Phí tiêu chuẩn (chưa cấu hình mã quận/phường GHN hoặc khóa API GHN).',
+      };
     }
 
-    const { data } = await axios.post(
-      `${baseUrl}/v2/shipping-order/fee`,
-      {
-        service_type_id: 2,
-        from_district_id: Number(process.env.GHN_FROM_DISTRICT_ID || 1442),
-        to_district_id: Number(toDistrictId),
-        to_ward_code: String(toWardCode),
-        weight: weightGram,
-        insurance_value: Number(insuranceValue),
-      },
-      {
-        headers: {
-          Token: process.env.GHN_TOKEN,
-          ShopId: process.env.GHN_SHOP_ID,
+    try {
+      const { data } = await axios.post(
+        `${baseUrl}/v2/shipping-order/fee`,
+        {
+          service_type_id: 2,
+          from_district_id: Number(process.env.GHN_FROM_DISTRICT_ID || 1442),
+          to_district_id: Number(toDistrictId),
+          to_ward_code: String(toWardCode).trim(),
+          weight: Math.max(200, Number(weightGram) || 800),
+          insurance_value: Math.max(0, Number(insuranceValue) || 0),
         },
-        timeout: 10000,
-      }
-    );
-    return { carrier: 'GHN', fee: data?.data?.total || 0, raw: data };
+        {
+          headers: {
+            Token: process.env.GHN_TOKEN,
+            ShopId: process.env.GHN_SHOP_ID,
+          },
+          timeout: 10000,
+        }
+      );
+      return { carrier: 'GHN', fee: Number(data?.data?.total) || DEFAULT_SHIPPING_FEE_VND, raw: data };
+    } catch (err) {
+      console.warn('[GHN Fee Fallback]', err.message);
+      return { carrier: 'GHN', fee: DEFAULT_SHIPPING_FEE_VND, estimated: true };
+    }
   }
 
-  if (carrier === 'GHTK') {
+  if (normalizedCarrier === 'GHTK') {
     const baseUrl = process.env.GHTK_BASE_URL || 'https://services.giaohangtietkiem.vn';
-    if (!process.env.GHTK_TOKEN) {
-      throw new Error('Thiếu cấu hình GHTK_TOKEN trong .env');
+    if (!isConfiguredSecret(process.env.GHTK_TOKEN) || !province || !ward) {
+      return {
+        carrier: 'GHTK',
+        fee: DEFAULT_SHIPPING_FEE_VND,
+        estimated: true,
+        note: 'Phí tiêu chuẩn (chưa cấu hình khóa API GHTK).',
+      };
     }
 
-    const { data } = await axios.get(`${baseUrl}/services/shipment/fee`, {
-      params: {
-        pick_province: 'TP. Hồ Chí Minh',
-        pick_district: 'Quận 1',
-        province,
-        district: ward,
-        weight: weightGram,
-        value: Number(insuranceValue),
-      },
-      headers: { Token: process.env.GHTK_TOKEN },
-      timeout: 10000,
-    });
-    return { carrier: 'GHTK', fee: data?.fee?.fee || 0, raw: data };
+    try {
+      const { data } = await axios.get(`${baseUrl}/services/shipment/fee`, {
+        params: {
+          pick_province: 'TP. Hồ Chí Minh',
+          pick_district: 'Quận 1',
+          province,
+          district: ward,
+          weight: Math.max(200, Number(weightGram) || 800),
+          value: Math.max(0, Number(insuranceValue) || 0),
+        },
+        headers: { Token: process.env.GHTK_TOKEN },
+        timeout: 10000,
+      });
+      return { carrier: 'GHTK', fee: Number(data?.fee?.fee) || DEFAULT_SHIPPING_FEE_VND, raw: data };
+    } catch (err) {
+      console.warn('[GHTK Fee Fallback]', err.message);
+      return { carrier: 'GHTK', fee: DEFAULT_SHIPPING_FEE_VND, estimated: true };
+    }
   }
 
   throw new Error(`Đơn vị vận chuyển không hỗ trợ: ${carrier}`);
@@ -58,45 +97,52 @@ async function calculateShippingFee({ carrier = 'GHN', toDistrictId, toWardCode,
 /**
  * Tạo vận đơn thực tế ở Bước 3 Quy trình 2.5.7 (Xử lý đơn hàng 4 bước).
  */
-async function createShippingOrder({ carrier = 'GHN', order, items }) {
-  if (carrier === 'GHN') {
+async function createShippingOrder({ carrier = 'GHN', order, items, address = null }) {
+  const normalizedCarrier = String(carrier || 'GHN').toUpperCase();
+
+  if (normalizedCarrier === 'GHN') {
     const baseUrl = process.env.GHN_BASE_URL || 'https://dev-online-gateway.ghn.vn/shiip/public-api';
-    if (!process.env.GHN_TOKEN || !process.env.GHN_SHOP_ID) {
+    if (!isConfiguredSecret(process.env.GHN_TOKEN) || !isConfiguredSecret(process.env.GHN_SHOP_ID)) {
       throw new Error('Thiếu cấu hình GHN_TOKEN hoặc GHN_SHOP_ID trong .env');
     }
 
-    const { data } = await axios.post(
-      `${baseUrl}/v2/shipping-order/create`,
-      {
-        payment_type_id: order.phuong_thuc_thanh_toan === 'COD' ? 2 : 1,
-        note: order.ghi_chu_don_hang || 'Hàng mô hình dễ móp hộp, xin nhẹ tay',
-        required_note: 'CHOXEMHANGKHONGTHU',
-        client_order_code: order.ma_hien_thi,
-        to_name: order.ten_nguoi_nhan_snapshot,
-        to_phone: order.sdt_nguoi_nhan_snapshot,
-        to_address: order.dia_chi_giao_snapshot,
-        to_ward_name: order.phuong_xa_snapshot,
-        to_province_name: order.tinh_thanh_pho_snapshot,
-        cod_amount: order.phuong_thuc_thanh_toan === 'COD' ? Number(order.tien_con_lai_phai_tra || order.tong_thanh_toan) : 0,
-        weight: Math.max(500, items.reduce((sum, it) => sum + it.so_luong * 500, 0)),
-        length: 30,
-        width: 20,
-        height: 15,
-        service_type_id: 2,
-        items: items.map((it) => ({
-          name: it.ten_san_pham,
-          quantity: it.so_luong,
-          price: Number(it.don_gia_snapshot),
-        })),
+    const payload = {
+      payment_type_id: order.phuong_thuc_thanh_toan === 'COD' ? 2 : 1,
+      note: order.ghi_chu_don_hang || 'Hàng mô hình dễ móp hộp, xin nhẹ tay',
+      required_note: 'CHOXEMHANGKHONGTHU',
+      client_order_code: order.ma_hien_thi,
+      to_name: order.ten_nguoi_nhan_snapshot,
+      to_phone: order.sdt_nguoi_nhan_snapshot,
+      to_address: order.dia_chi_giao_snapshot,
+      to_ward_name: order.phuong_xa_snapshot,
+      to_district_name: order.phuong_xa_snapshot,
+      to_province_name: order.tinh_thanh_pho_snapshot,
+      cod_amount:
+        order.phuong_thuc_thanh_toan === 'COD'
+          ? Number(order.tien_con_lai_phai_tra || order.tong_thanh_toan)
+          : 0,
+      weight: Math.max(500, items.reduce((sum, it) => sum + it.so_luong * 500, 0)),
+      length: 30,
+      width: 20,
+      height: 15,
+      service_type_id: 2,
+      items: items.map((it) => ({
+        name: it.ten_san_pham,
+        quantity: it.so_luong,
+        price: Number(it.don_gia_snapshot),
+      })),
+    };
+
+    if (address?.ma_quan_ghn) payload.to_district_id = Number(address.ma_quan_ghn);
+    if (address?.ma_phuong_ghn) payload.to_ward_code = String(address.ma_phuong_ghn);
+
+    const { data } = await axios.post(`${baseUrl}/v2/shipping-order/create`, payload, {
+      headers: {
+        Token: process.env.GHN_TOKEN,
+        ShopId: process.env.GHN_SHOP_ID,
       },
-      {
-        headers: {
-          Token: process.env.GHN_TOKEN,
-          ShopId: process.env.GHN_SHOP_ID,
-        },
-        timeout: 15000,
-      }
-    );
+      timeout: 15000,
+    });
 
     return {
       trackingCode: data?.data?.order_code,
@@ -105,9 +151,9 @@ async function createShippingOrder({ carrier = 'GHN', order, items }) {
     };
   }
 
-  if (carrier === 'GHTK') {
+  if (normalizedCarrier === 'GHTK') {
     const baseUrl = process.env.GHTK_BASE_URL || 'https://services.giaohangtietkiem.vn';
-    if (!process.env.GHTK_TOKEN) {
+    if (!isConfiguredSecret(process.env.GHTK_TOKEN)) {
       throw new Error('Thiếu cấu hình GHTK_TOKEN trong .env');
     }
 
@@ -130,9 +176,13 @@ async function createShippingOrder({ carrier = 'GHN', order, items }) {
           name: order.ten_nguoi_nhan_snapshot,
           address: order.dia_chi_giao_snapshot,
           province: order.tinh_thanh_pho_snapshot,
+          district: order.phuong_xa_snapshot,
           ward: order.phuong_xa_snapshot,
           hamlet: 'Khác',
-          pick_money: order.phuong_thuc_thanh_toan === 'COD' ? Number(order.tien_con_lai_phai_tra || order.tong_thanh_toan) : 0,
+          pick_money:
+            order.phuong_thuc_thanh_toan === 'COD'
+              ? Number(order.tien_con_lai_phai_tra || order.tong_thanh_toan)
+              : 0,
           value: Number(order.tong_tien_hang),
         },
       },
@@ -152,7 +202,7 @@ async function createShippingOrder({ carrier = 'GHN', order, items }) {
 /**
  * Chuẩn hóa trạng thái Webhook từ GHN / GHTK về trạng thái chuẩn Nhựa Store.
  */
-function normalizeWebhookStatus(carrier, payload) {
+function normalizeWebhookStatus(carrier, payload = {}) {
   if (carrier === 'GHN') {
     const status = String(payload.Status || payload.status || '').toLowerCase();
     return {
@@ -172,8 +222,29 @@ function normalizeWebhookStatus(carrier, payload) {
   return { trackingCode: null, isDelivered: false, rawStatus: 'unknown' };
 }
 
+function verifyShippingWebhookSecret(carrier, req) {
+  const expected =
+    carrier === 'GHN' ? process.env.GHN_WEBHOOK_SECRET : carrier === 'GHTK' ? process.env.GHTK_WEBHOOK_SECRET : null;
+
+  if (!isConfiguredSecret(expected)) {
+    // Trong production bắt buộc phải cấu hình webhook secret
+    return process.env.NODE_ENV !== 'production';
+  }
+
+  const provided =
+    req.headers['x-webhook-secret'] ||
+    req.headers['x-ghn-signature'] ||
+    req.headers['x-ghtk-signature'] ||
+    req.query?.secret ||
+    (req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null);
+
+  return Boolean(provided && String(provided) === String(expected));
+}
+
 module.exports = {
+  DEFAULT_SHIPPING_FEE_VND,
   calculateShippingFee,
   createShippingOrder,
   normalizeWebhookStatus,
+  verifyShippingWebhookSecret,
 };

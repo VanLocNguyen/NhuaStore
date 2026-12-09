@@ -2,7 +2,7 @@ const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../config/db');
 const { requireAuth } = require('../middlewares/auth.middleware');
-const { sendSuccess } = require('../utils/response');
+const { sendSuccess, sendError } = require('../utils/response');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -11,6 +11,10 @@ router.get('/', async (req, res, next) => {
   try {
     const { rows } = await db.query(
       `SELECT wl.ma_yeu_thich, wl.ngay_luu, sp.*, th.ten_thuong_hieu,
+              (sp.gia_flash_sale IS NOT NULL
+               AND sp.flash_sale_bat_dau <= NOW()
+               AND sp.flash_sale_ket_thuc >= NOW()
+               AND sp.flash_sale_so_luong > 0) AS dang_flash_sale,
               (SELECT ha.duong_dan_anh FROM hinh_anh_san_pham ha
                WHERE ha.ma_san_pham = sp.ma_san_pham
                ORDER BY ha.la_anh_chinh DESC LIMIT 1) AS anh_chinh
@@ -39,6 +43,14 @@ router.post('/:maSanPham', async (req, res, next) => {
     if (existing.rows.length > 0) {
       await db.query(`DELETE FROM danh_sach_yeu_thich WHERE ma_yeu_thich = $1`, [existing.rows[0].ma_yeu_thich]);
       return sendSuccess(res, { liked: false }, 'Đã bỏ khỏi danh sách yêu thích.');
+    }
+
+    const spRes = await db.query(
+      `SELECT ma_san_pham FROM san_pham WHERE ma_san_pham = $1 AND da_xoa = false`,
+      [maSanPham]
+    );
+    if (spRes.rows.length === 0) {
+      return sendError(res, 'Sản phẩm không tồn tại.', 404);
     }
 
     await db.query(

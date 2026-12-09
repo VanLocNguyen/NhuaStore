@@ -21,14 +21,15 @@ Tài liệu này mô tả đầy đủ toàn bộ luồng **Prototype chuyển m
 
 ## Luồng Prototype chi tiết từng Page
 
-### Page 01 — Khách hàng (16 màn hình Desktop + 16 màn hình Mobile)
+### Page 01 — Khách hàng (17 màn hình Desktop + 17 màn hình Mobile)
 - **Điểm bắt đầu (Flow Starting Point)**: `01. Trang chủ & Cửa hàng`
 - **Điều hướng toàn cục (mọi màn hình)**:
   - `NHỰA STORE` / `Trang chủ` → `01. Trang chủ & Cửa hàng`
   - `☰ Danh mục` → `02. Trang chủ — Mở Menu Danh mục` (bấm lại hoặc `Tất cả sản phẩm` → `01. Trang chủ`)
   - `Flash Sale` → `03. Danh sách Flash Sale`
   - `Pre-order` → `04. Danh sách Pre-order`
-  - `Tin tức` / `Mở Chat Hỗ Trợ Trực Tuyến` / `Hỗ trợ 24/7` → `16. Tin tức & Chat 24/7`
+  - `Tin tức` / `Mở Chatbot FAQ 24/7` / `Hỗ trợ 24/7` → `16. Tin tức & Chat 24/7`
+  - `Cửa hàng & Chính sách` / `Showroom, Hotline & Bản đồ cửa hàng` / `Bảo hành Runner & Đổi trả 7 ngày` → `17. Thông tin Cửa hàng & Chính sách`
   - `So sánh` → `07. So sánh Mô hình`
   - `Yêu thích` → `06. Danh sách Yêu thích`
   - `Giỏ hàng` → `08. Giỏ hàng tách Sẵn & Pre-order`

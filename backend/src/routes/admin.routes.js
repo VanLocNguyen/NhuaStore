@@ -1,11 +1,20 @@
 const express = require('express');
+const fs = require('fs');
 const bcrypt = require('bcryptjs');
 const ExcelJS = require('exceljs');
 const PDFDocument = require('pdfkit');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../config/db');
 const { requireAuth, requireRoles } = require('../middlewares/auth.middleware');
-const { ROLES, RULES, ORDER_STATUS, ORDER_TYPE, PAYMENT_STATUS, GUNPLA_GRADES } = require('../config/constants');
+const {
+  ROLES,
+  ACCOUNT_STATUS,
+  RULES,
+  ORDER_STATUS,
+  ORDER_TYPE,
+  PAYMENT_STATUS,
+  GUNPLA_GRADES,
+} = require('../config/constants');
 const { refundPayment } = require('../services/momo.service');
 const { sendPreOrderReminderEmail } = require('../services/mail.service');
 const { sendSuccess, sendError } = require('../utils/response');
@@ -13,19 +22,36 @@ const { sendSuccess, sendError } = require('../utils/response');
 const router = express.Router();
 router.use(requireAuth, requireRoles(ROLES.ADMIN));
 
+const UNICODE_FONT_CANDIDATES = [
+  'C:\\Windows\\Fonts\\arial.ttf',
+  'C:\\Windows\\Fonts\\segoeui.ttf',
+  'C:\\Windows\\Fonts\\tahoma.ttf',
+  '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+  '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+];
+
+function findUnicodeFontPath() {
+  for (const fp of UNICODE_FONT_CANDIDATES) {
+    if (fs.existsSync(fp)) return fp;
+  }
+  return null;
+}
+
 // ============================================================================
 // 1. DASHBOARD & XUẤT BÁO CÁO EXCEL / PDF
 // ============================================================================
 router.get('/dashboard', async (req, res, next) => {
   try {
-    const [revenueRes, statusRes, lowStockRes, pendingReturnsRes] = await Promise.all([
+    const [revenueRes, statusRes, lowStockRes, pendingReturnsRes, dailyRes, tierRes, returnCountRes] = await Promise.all([
       db.query(
         `SELECT
            COUNT(*)::int AS tong_don_hang,
-           COALESCE(SUM(tong_thanh_toan) FILTER (WHERE trang_thai_don_hang = $1), 0)::numeric AS doanh_thu_hoan_thanh,
-           COUNT(*) FILTER (WHERE loai_don_hang = 'PRE_ORDER')::int AS tong_don_preorder
+           COALESCE(SUM(tong_thanh_toan) FILTER (WHERE trang_thai_don_hang = $1 AND trang_thai_thanh_toan <> $3), 0)::numeric AS doanh_thu_hoan_thanh,
+           COUNT(*) FILTER (WHERE loai_don_hang = 'PRE_ORDER')::int AS tong_don_preorder,
+           COUNT(*) FILTER (WHERE trang_thai_don_hang = $1)::int AS tong_don_hoan_thanh,
+           COUNT(*) FILTER (WHERE trang_thai_don_hang = $2)::int AS tong_don_da_huy
          FROM don_hang`,
-        [ORDER_STATUS.COMPLETED]
+        [ORDER_STATUS.COMPLETED, ORDER_STATUS.CANCELLED, PAYMENT_STATUS.REFUNDED]
       ),
       db.query(
         `SELECT trang_thai_don_hang, COUNT(*)::int AS so_luong
@@ -41,13 +67,75 @@ router.get('/dashboard', async (req, res, next) => {
       db.query(
         `SELECT COUNT(*)::int AS cho_duyet FROM yeu_cau_doi_tra WHERE trang_thai_yeu_cau = 'DANG_CHO_DUYET'`
       ),
+      db.query(
+        `SELECT ngay, so_don, doanh_thu FROM (
+           SELECT TO_CHAR(DATE_TRUNC('day', ngay_tao), 'YYYY-MM-DD') AS ngay,
+                  COUNT(*)::int AS so_don,
+                  COALESCE(
+                    SUM(tong_thanh_toan) FILTER (
+                      WHERE trang_thai_don_hang NOT IN ($1, $2)
+                        AND trang_thai_thanh_toan <> $3
+                    ),
+                    0
+                  )::numeric AS doanh_thu
+           FROM don_hang
+           GROUP BY 1
+           ORDER BY 1 DESC
+           LIMIT 30
+         ) recent
+         ORDER BY ngay ASC`,
+        [ORDER_STATUS.CANCELLED, ORDER_STATUS.PENDING_PAYMENT, PAYMENT_STATUS.REFUNDED]
+      ),
+      db.query(
+        `SELECT nd.hang_thanh_vien,
+                COUNT(DISTINCT dh.ma_don_hang) FILTER (
+                  WHERE dh.trang_thai_don_hang NOT IN ($1, $2) AND dh.trang_thai_thanh_toan <> $3
+                )::int AS so_don,
+                COALESCE(
+                  SUM(dh.tong_thanh_toan) FILTER (
+                    WHERE dh.trang_thai_don_hang NOT IN ($1, $2) AND dh.trang_thai_thanh_toan <> $3
+                  ),
+                  0
+                )::numeric AS doanh_so
+         FROM nguoi_dung nd
+         LEFT JOIN don_hang dh ON dh.ma_nguoi_dung = nd.ma_nguoi_dung
+         WHERE nd.vai_tro = 'KHACH_HANG'
+         GROUP BY nd.hang_thanh_vien`,
+        [ORDER_STATUS.CANCELLED, ORDER_STATUS.PENDING_PAYMENT, PAYMENT_STATUS.REFUNDED]
+      ),
+      db.query(`SELECT COUNT(*)::int AS tong_doi_tra FROM yeu_cau_doi_tra`),
     ]);
 
+    const summary = revenueRes.rows[0];
+    const totalOrders = Number(summary.tong_don_hang || 0);
+    const totalReturns = Number(returnCountRes.rows[0]?.tong_doi_tra || 0);
+    const tierOrder = ['NEWBIE', 'ME_NHUA', 'NGHIEN_NHUA', 'TRUM_NHUA'];
+    const tierMap = new Map(tierRes.rows.map((r) => [r.hang_thanh_vien, r]));
+    const doanh_so_theo_hang = tierOrder.map((code) => ({
+      hang_thanh_vien: code,
+      so_don: Number(tierMap.get(code)?.so_don || 0),
+      doanh_so: Number(tierMap.get(code)?.doanh_so || 0),
+    }));
+
     return sendSuccess(res, {
-      tong_quan: revenueRes.rows[0],
+      tong_quan: summary,
       thong_ke_trang_thai: statusRes.rows,
       canh_bao_ton_thap: lowStockRes.rows,
       doi_tra_cho_duyet: pendingReturnsRes.rows[0].cho_duyet,
+      doanh_thu_theo_ngay: dailyRes.rows.map((r) => ({
+        ngay: r.ngay,
+        so_don: r.so_don,
+        doanh_thu: Number(r.doanh_thu || 0),
+      })),
+      doanh_so_theo_hang,
+      ty_le_don_hang: {
+        tong_don: totalOrders,
+        hoan_thanh: Number(summary.tong_don_hoan_thanh || 0),
+        da_huy: Number(summary.tong_don_da_huy || 0),
+        doi_tra: totalReturns,
+        ty_le_huy_pct: totalOrders > 0 ? Math.round((Number(summary.tong_don_da_huy || 0) / totalOrders) * 100) : 0,
+        ty_le_doi_tra_pct: totalOrders > 0 ? Math.round((totalReturns / totalOrders) * 100) : 0,
+      },
     });
   } catch (err) {
     return next(err);
@@ -59,25 +147,51 @@ router.get('/reports/export', async (req, res, next) => {
     const format = String(req.query.format || 'excel').toLowerCase();
     const { rows: orders } = await db.query(
       `SELECT ma_hien_thi, loai_don_hang, ten_nguoi_nhan_snapshot, tong_thanh_toan,
-              phuong_thuc_thanh_toan, trang_thai_don_hang, ngay_tao
+              phuong_thuc_thanh_toan, trang_thai_thanh_toan, trang_thai_don_hang, ngay_tao
        FROM don_hang ORDER BY ngay_tao DESC LIMIT 500`
     );
+
+    const completedRevenue = orders
+      .filter((o) => o.trang_thai_don_hang === ORDER_STATUS.COMPLETED && o.trang_thai_thanh_toan !== PAYMENT_STATUS.REFUNDED)
+      .reduce((sum, o) => sum + Number(o.tong_thanh_toan || 0), 0);
 
     if (format === 'pdf') {
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', 'attachment; filename="nhua-store-report.pdf"');
-      const doc = new PDFDocument({ margin: 40 });
+      const doc = new PDFDocument({ margin: 40, size: 'A4' });
       doc.pipe(res);
-      doc.fontSize(18).text('NHUA STORE - BAO CAO DOANH THU & DON HANG', { align: 'center' });
-      doc.moveDown();
-      doc.fontSize(10).text(`Ngay xuat: ${new Date().toLocaleString('vi-VN')}`);
+
+      const fontPath = findUnicodeFontPath();
+      if (fontPath) {
+        doc.registerFont('VNFont', fontPath);
+        doc.font('VNFont');
+      }
+
+      doc.fontSize(16).text(fontPath ? 'NHỰA STORE — BÁO CÁO DOANH THU & ĐƠN HÀNG' : 'NHUA STORE - BAO CAO DOANH THU & DON HANG', {
+        align: 'center',
+      });
+      doc.moveDown(0.5);
+      doc
+        .fontSize(10)
+        .text(
+          fontPath
+            ? `Ngày xuất: ${new Date().toLocaleString('vi-VN')} | Tổng số đơn: ${orders.length} | Doanh thu hoàn thành: ${completedRevenue.toLocaleString('vi-VN')} VNĐ`
+            : `Ngay xuat: ${new Date().toISOString().slice(0, 19).replace('T', ' ')} | Tong don: ${orders.length} | Doanh thu: ${completedRevenue.toLocaleString('en-US')} VND`
+        );
       doc.moveDown();
 
       orders.forEach((o, idx) => {
+        const amountStr = Number(o.tong_thanh_toan || 0).toLocaleString(fontPath ? 'vi-VN' : 'en-US');
+        const recipient = fontPath
+          ? o.ten_nguoi_nhan_snapshot || '—'
+          : String(o.ten_nguoi_nhan_snapshot || '')
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '')
+              .replace(/đ/gi, 'd');
         doc
           .fontSize(9)
           .text(
-            `${idx + 1}. ${o.ma_hien_thi} | ${o.loai_don_hang} | ${Number(o.tong_thanh_toan).toLocaleString('vi-VN')} VND | ${o.phuong_thuc_thanh_toan} | ${o.trang_thai_don_hang}`
+            `${idx + 1}. ${o.ma_hien_thi} | ${recipient} | ${o.loai_don_hang} | ${amountStr} VND | ${o.phuong_thuc_thanh_toan} | ${o.trang_thai_don_hang}`
           );
       });
       doc.end();
@@ -92,10 +206,16 @@ router.get('/reports/export', async (req, res, next) => {
       { header: 'Người nhận', key: 'ten_nguoi_nhan_snapshot', width: 24 },
       { header: 'Tổng thanh toán (VNĐ)', key: 'tong_thanh_toan', width: 20 },
       { header: 'Thanh toán', key: 'phuong_thuc_thanh_toan', width: 14 },
-      { header: 'Trạng thái', key: 'trang_thai_don_hang', width: 20 },
+      { header: 'Trạng thái TT', key: 'trang_thai_thanh_toan', width: 16 },
+      { header: 'Trạng thái đơn', key: 'trang_thai_don_hang', width: 20 },
       { header: 'Ngày tạo', key: 'ngay_tao', width: 22 },
     ];
     orders.forEach((o) => ws.addRow({ ...o, tong_thanh_toan: Number(o.tong_thanh_toan) }));
+    ws.addRow({});
+    ws.addRow({
+      ma_hien_thi: 'TỔNG DOANH THU HOÀN THÀNH',
+      tong_thanh_toan: completedRevenue,
+    });
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', 'attachment; filename="nhua-store-report.xlsx"');
@@ -128,12 +248,28 @@ router.post('/users', async (req, res, next) => {
     if (!email || !mat_khau || !ho_ten || ![ROLES.STAFF, ROLES.ADMIN].includes(vai_tro)) {
       return sendError(res, 'Thông tin tài khoản nội bộ không hợp lệ.', 400);
     }
-    const hash = await bcrypt.hash(mat_khau, 10);
+    if (String(mat_khau).length < 6) {
+      return sendError(res, 'Mật khẩu phải có ít nhất 6 ký tự.', 400);
+    }
+    const normalizedEmail = String(email).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return sendError(res, 'Định dạng email không hợp lệ.', 400);
+    }
+    const normalizedPhone = so_dien_thoai ? String(so_dien_thoai).trim() : null;
+    const dup = await db.query(
+      `SELECT ma_nguoi_dung FROM nguoi_dung WHERE LOWER(email) = LOWER($1) OR ($2::text IS NOT NULL AND so_dien_thoai = $2)`,
+      [normalizedEmail, normalizedPhone]
+    );
+    if (dup.rows.length > 0) {
+      return sendError(res, 'Email hoặc số điện thoại đã tồn tại.', 409);
+    }
+
+    const hash = await bcrypt.hash(String(mat_khau), 10);
     const { rows } = await db.query(
       `INSERT INTO nguoi_dung (ma_nguoi_dung, email, mat_khau_hash, ho_ten, so_dien_thoai, vai_tro, trang_thai_tai_khoan)
        VALUES ($1, $2, $3, $4, $5, $6, 'HOAT_DONG')
        RETURNING ma_nguoi_dung, email, ho_ten, vai_tro, trang_thai_tai_khoan`,
-      [uuidv4(), email.trim().toLowerCase(), hash, ho_ten.trim(), so_dien_thoai || null, vai_tro]
+      [uuidv4(), normalizedEmail, hash, String(ho_ten).trim(), normalizedPhone, vai_tro]
     );
     return sendSuccess(res, rows[0], 'Tạo tài khoản nội bộ thành công.', 201);
   } catch (err) {
@@ -144,11 +280,31 @@ router.post('/users', async (req, res, next) => {
 router.patch('/users/:id/status', async (req, res, next) => {
   try {
     const { trang_thai_tai_khoan, vai_tro } = req.body;
+    const validStatuses = Object.values(ACCOUNT_STATUS);
+    const validRoles = Object.values(ROLES);
+
+    if (trang_thai_tai_khoan && !validStatuses.includes(trang_thai_tai_khoan)) {
+      return sendError(res, 'Trạng thái tài khoản không hợp lệ.', 400);
+    }
+    if (vai_tro && !validRoles.includes(vai_tro)) {
+      return sendError(res, 'Vai trò phân quyền không hợp lệ.', 400);
+    }
+    if (
+      req.params.id === req.user.ma_nguoi_dung &&
+      (trang_thai_tai_khoan === ACCOUNT_STATUS.LOCKED || (vai_tro && vai_tro !== ROLES.ADMIN))
+    ) {
+      return sendError(res, 'Không thể tự khóa hoặc hạ quyền chính tài khoản Quản trị viên đang đăng nhập.', 400);
+    }
+
     const { rows } = await db.query(
       `UPDATE nguoi_dung
        SET trang_thai_tai_khoan = COALESCE($1, trang_thai_tai_khoan),
            vai_tro = COALESCE($2, vai_tro),
-           refresh_token_hash = CASE WHEN $1 = 'TAM_KHOA' THEN NULL ELSE refresh_token_hash END
+           refresh_token_hash = CASE WHEN $1 = 'TAM_KHOA' THEN NULL ELSE refresh_token_hash END,
+           khoa_den_thoi_gian = CASE WHEN $1 = 'HOAT_DONG' THEN NULL ELSE khoa_den_thoi_gian END,
+           so_lan_dang_nhap_sai = CASE WHEN $1 = 'HOAT_DONG' THEN 0 ELSE so_lan_dang_nhap_sai END,
+           otp_khoa_den = CASE WHEN $1 = 'HOAT_DONG' THEN NULL ELSE otp_khoa_den END,
+           otp_so_lan_sai = CASE WHEN $1 = 'HOAT_DONG' THEN 0 ELSE otp_so_lan_sai END
        WHERE ma_nguoi_dung = $3
        RETURNING ma_nguoi_dung, email, ho_ten, vai_tro, trang_thai_tai_khoan`,
       [trang_thai_tai_khoan || null, vai_tro || null, req.params.id]
@@ -160,10 +316,36 @@ router.patch('/users/:id/status', async (req, res, next) => {
   }
 });
 
+// Điều chỉnh thủ công điểm thưởng & hạng thành viên
+router.patch('/users/:id/loyalty', async (req, res, next) => {
+  try {
+    const { diem_tich_luy, hang_thanh_vien } = req.body;
+    const validTiers = ['NEWBIE', 'ME_NHUA', 'NGHIEN_NHUA', 'TRUM_NHUA'];
+    if (hang_thanh_vien && !validTiers.includes(hang_thanh_vien)) {
+      return sendError(res, 'Hạng thành viên không hợp lệ.', 400);
+    }
+    if (diem_tich_luy !== undefined && (Number.isNaN(Number(diem_tich_luy)) || Number(diem_tich_luy) < 0)) {
+      return sendError(res, 'Điểm tích lũy phải là số >= 0.', 400);
+    }
+
+    const { rows } = await db.query(
+      `UPDATE nguoi_dung
+       SET diem_tich_luy = COALESCE($1, diem_tich_luy),
+           hang_thanh_vien = COALESCE($2, hang_thanh_vien)
+       WHERE ma_nguoi_dung = $3
+       RETURNING ma_nguoi_dung, email, ho_ten, hang_thanh_vien, diem_tich_luy, tong_chi_tieu`,
+      [diem_tich_luy !== undefined ? Math.floor(Number(diem_tich_luy)) : null, hang_thanh_vien || null, req.params.id]
+    );
+    if (rows.length === 0) return sendError(res, 'Không tìm thấy tài khoản.', 404);
+    return sendSuccess(res, rows[0], 'Đã cập nhật điểm thưởng và hạng thành viên.');
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // ============================================================================
 // 3. SẢN PHẨM, DANH MỤC, THƯƠNG HIỆU, PRE-ORDER & FLASH SALE (SOFT DELETE)
 // ============================================================================
-// Helper kiểm tra quy tắc: Cấp độ (HG, RG, MG, PG...) chỉ áp dụng cho sản phẩm Gundam thuộc thương hiệu Bandai
 async function validateBandaiGundamGrade({ maThuongHieu, maDanhMuc, tenSanPham = '', dongSanPham = '', capDoGrade }) {
   if (!capDoGrade) return { ok: true, normalizedGrade: null };
 
@@ -212,6 +394,15 @@ async function validateBandaiGundamGrade({ maThuongHieu, maDanhMuc, tenSanPham =
 router.post('/products', async (req, res, next) => {
   try {
     const b = req.body;
+    if (!b.ten_san_pham || !b.duong_dan_slug || !b.ma_thuong_hieu || !b.ma_danh_muc || b.gia_niem_yet === undefined) {
+      return sendError(res, 'Vui lòng nhập đầy đủ tên sản phẩm, slug, thương hiệu, danh mục và giá niêm yết.', 400);
+    }
+    const listPrice = Number(b.gia_niem_yet);
+    const salePrice = Number(b.gia_khuyen_mai ?? b.gia_niem_yet);
+    if (Number.isNaN(listPrice) || listPrice < 0 || Number.isNaN(salePrice) || salePrice < 0 || salePrice > listPrice) {
+      return sendError(res, 'Giá niêm yết và giá khuyến mãi không hợp lệ (giá khuyến mãi <= giá niêm yết).', 400);
+    }
+
     const gradeCheck = await validateBandaiGundamGrade({
       maThuongHieu: b.ma_thuong_hieu,
       maDanhMuc: b.ma_danh_muc,
@@ -222,7 +413,7 @@ router.post('/products', async (req, res, next) => {
     if (!gradeCheck.ok) return sendError(res, gradeCheck.message, 400);
 
     const id = uuidv4();
-    const initStock = Number(b.so_luong_ton_kho || 0);
+    const initStock = Math.max(0, Math.floor(Number(b.so_luong_ton_kho || 0)));
     const { rows } = await db.query(
       `INSERT INTO san_pham (
          ma_san_pham, ten_san_pham, duong_dan_slug, dong_san_pham, ma_thuong_hieu, ma_danh_muc,
@@ -235,15 +426,15 @@ router.post('/products', async (req, res, next) => {
        ) RETURNING *`,
       [
         id,
-        b.ten_san_pham,
-        b.duong_dan_slug,
-        b.dong_san_pham || null,
+        String(b.ten_san_pham).trim(),
+        String(b.duong_dan_slug).trim(),
+        b.dong_san_pham ? String(b.dong_san_pham).trim() : null,
         b.ma_thuong_hieu,
         b.ma_danh_muc,
-        Number(b.gia_niem_yet),
-        Number(b.gia_khuyen_mai ?? b.gia_niem_yet),
+        listPrice,
+        salePrice,
         initStock,
-        b.la_pre_order ? 'PRE_ORDER' : b.trang_thai_hang || 'CO_SAN',
+        b.la_pre_order ? 'PRE_ORDER' : b.trang_thai_hang || (initStock > 0 ? 'CO_SAN' : 'HET_HANG'),
         Boolean(b.la_pre_order),
         Number(b.tien_coc_pre_order || 0),
         Number(b.ty_le_coc_pre_order || 0),
@@ -269,12 +460,18 @@ router.put('/products/:id', async (req, res, next) => {
   try {
     const b = req.body;
     const existingRes = await db.query(
-      `SELECT ma_thuong_hieu, ma_danh_muc, ten_san_pham, dong_san_pham, cap_do_grade
+      `SELECT ma_thuong_hieu, ma_danh_muc, ten_san_pham, dong_san_pham, cap_do_grade, gia_niem_yet, gia_khuyen_mai
        FROM san_pham WHERE ma_san_pham = $1 AND da_xoa = false`,
       [req.params.id]
     );
     if (existingRes.rows.length === 0) return sendError(res, 'Không tìm thấy sản phẩm.', 404);
     const cur = existingRes.rows[0];
+
+    const targetListPrice = b.gia_niem_yet !== undefined ? Number(b.gia_niem_yet) : Number(cur.gia_niem_yet);
+    const targetSalePrice = b.gia_khuyen_mai !== undefined ? Number(b.gia_khuyen_mai) : Number(cur.gia_khuyen_mai);
+    if (Number.isNaN(targetListPrice) || Number.isNaN(targetSalePrice) || targetSalePrice > targetListPrice) {
+      return sendError(res, 'Giá khuyến mãi không được lớn hơn giá niêm yết.', 400);
+    }
 
     const targetBrand = b.ma_thuong_hieu || cur.ma_thuong_hieu;
     const targetCat = b.ma_danh_muc || cur.ma_danh_muc;
@@ -293,23 +490,32 @@ router.put('/products/:id', async (req, res, next) => {
     const { rows } = await db.query(
       `UPDATE san_pham
        SET ten_san_pham = COALESCE($1, ten_san_pham),
-           ma_thuong_hieu = COALESCE($2, ma_thuong_hieu),
-           ma_danh_muc = COALESCE($3, ma_danh_muc),
-           gia_niem_yet = COALESCE($4, gia_niem_yet),
-           gia_khuyen_mai = COALESCE($5, gia_khuyen_mai),
-           trang_thai_hang = COALESCE($6, trang_thai_hang),
-           la_pre_order = COALESCE($7, la_pre_order),
-           tien_coc_pre_order = COALESCE($8, tien_coc_pre_order),
-           ty_le_coc_pre_order = COALESCE($9, ty_le_coc_pre_order),
-           so_slot_pre_order = COALESCE($10, so_slot_pre_order),
-           ngay_phat_hanh_du_kien = COALESCE($11, ngay_phat_hanh_du_kien),
-           cap_do_grade = $12,
-           do_kho = COALESCE($13, do_kho),
-           mo_ta_chi_tiet = COALESCE($14, mo_ta_chi_tiet)
-       WHERE ma_san_pham = $15 AND da_xoa = false
+           duong_dan_slug = COALESCE($2, duong_dan_slug),
+           dong_san_pham = CASE WHEN $3::boolean THEN $4 ELSE dong_san_pham END,
+           ma_thuong_hieu = COALESCE($5, ma_thuong_hieu),
+           ma_danh_muc = COALESCE($6, ma_danh_muc),
+           gia_niem_yet = COALESCE($7, gia_niem_yet),
+           gia_khuyen_mai = COALESCE($8, gia_khuyen_mai),
+           trang_thai_hang = COALESCE($9, trang_thai_hang),
+           la_pre_order = COALESCE($10, la_pre_order),
+           tien_coc_pre_order = COALESCE($11, tien_coc_pre_order),
+           ty_le_coc_pre_order = COALESCE($12, ty_le_coc_pre_order),
+           so_slot_pre_order = COALESCE($13, so_slot_pre_order),
+           ngay_phat_hanh_du_kien = CASE WHEN $14::boolean THEN $15::date ELSE ngay_phat_hanh_du_kien END,
+           cap_do_grade = $16,
+           ti_le_scale = CASE WHEN $17::boolean THEN $18 ELSE ti_le_scale END,
+           do_kho = COALESCE($19, do_kho),
+           chieu_cao_cm = CASE WHEN $20::boolean THEN $21 ELSE chieu_cao_cm END,
+           chat_lieu_nhua = CASE WHEN $22::boolean THEN $23 ELSE chat_lieu_nhua END,
+           phu_kien_kem_theo = CASE WHEN $24::boolean THEN $25 ELSE phu_kien_kem_theo END,
+           mo_ta_chi_tiet = CASE WHEN $26::boolean THEN $27 ELSE mo_ta_chi_tiet END
+       WHERE ma_san_pham = $28 AND da_xoa = false
        RETURNING *`,
       [
-        b.ten_san_pham || null,
+        b.ten_san_pham ? String(b.ten_san_pham).trim() : null,
+        b.duong_dan_slug ? String(b.duong_dan_slug).trim() : null,
+        b.dong_san_pham !== undefined,
+        b.dong_san_pham ? String(b.dong_san_pham).trim() : null,
         b.ma_thuong_hieu || null,
         b.ma_danh_muc || null,
         b.gia_niem_yet ?? null,
@@ -319,10 +525,20 @@ router.put('/products/:id', async (req, res, next) => {
         b.tien_coc_pre_order ?? null,
         b.ty_le_coc_pre_order ?? null,
         b.so_slot_pre_order ?? null,
-        b.ngay_phat_hanh_du_kien ?? null,
+        b.ngay_phat_hanh_du_kien !== undefined,
+        b.ngay_phat_hanh_du_kien || null,
         gradeCheck.normalizedGrade,
+        b.ti_le_scale !== undefined,
+        b.ti_le_scale || null,
         b.do_kho || null,
-        b.mo_ta_chi_tiet ?? null,
+        b.chieu_cao_cm !== undefined,
+        b.chieu_cao_cm || null,
+        b.chat_lieu_nhua !== undefined,
+        b.chat_lieu_nhua || null,
+        b.phu_kien_kem_theo !== undefined,
+        b.phu_kien_kem_theo || null,
+        b.mo_ta_chi_tiet !== undefined,
+        b.mo_ta_chi_tiet || null,
         req.params.id,
       ]
     );
@@ -334,14 +550,18 @@ router.put('/products/:id', async (req, res, next) => {
 
 router.delete('/products/:id', async (req, res, next) => {
   try {
-    await db.query(`UPDATE san_pham SET da_xoa = true, thoi_gian_xoa = NOW() WHERE ma_san_pham = $1`, [req.params.id]);
+    const { rowCount } = await db.query(
+      `UPDATE san_pham SET da_xoa = true, thoi_gian_xoa = NOW() WHERE ma_san_pham = $1 AND da_xoa = false`,
+      [req.params.id]
+    );
+    if (rowCount === 0) return sendError(res, 'Không tìm thấy sản phẩm để xóa.', 404);
     return sendSuccess(res, null, 'Đã xóa mềm sản phẩm.');
   } catch (err) {
     return next(err);
   }
 });
 
-// Quản lý thư viện 4 nhóm ảnh sản phẩm (ANH_HOP, ANH_MO_HINH [4-5 hình], ANH_RUNNER [nếu có], ANH_PHU_KIEN)
+// Quản lý thư viện 4 nhóm ảnh sản phẩm (ANH_HOP, ANH_MO_HINH, ANH_RUNNER, ANH_PHU_KIEN)
 router.get('/products/:id/images', async (req, res, next) => {
   try {
     const { rows } = await db.query(
@@ -403,7 +623,8 @@ router.post('/products/:id/images', async (req, res, next) => {
 // Hard Delete ảnh sản phẩm (theo đặc tả bảng hinh_anh_san_pham)
 router.delete('/products/images/:imageId', async (req, res, next) => {
   try {
-    await db.query(`DELETE FROM hinh_anh_san_pham WHERE ma_hinh_anh = $1`, [req.params.imageId]);
+    const { rowCount } = await db.query(`DELETE FROM hinh_anh_san_pham WHERE ma_hinh_anh = $1`, [req.params.imageId]);
+    if (rowCount === 0) return sendError(res, 'Không tìm thấy ảnh sản phẩm.', 404);
     return sendSuccess(res, null, 'Đã xóa vĩnh viễn hình ảnh sản phẩm.');
   } catch (err) {
     return next(err);
@@ -414,14 +635,39 @@ router.delete('/products/images/:imageId', async (req, res, next) => {
 router.patch('/products/:id/flash-sale', async (req, res, next) => {
   try {
     const { gia_flash_sale, flash_sale_bat_dau, flash_sale_ket_thuc, flash_sale_so_luong } = req.body;
+    const spRes = await db.query(
+      `SELECT gia_khuyen_mai FROM san_pham WHERE ma_san_pham = $1 AND da_xoa = false`,
+      [req.params.id]
+    );
+    if (spRes.rows.length === 0) return sendError(res, 'Không tìm thấy sản phẩm.', 404);
+
+    if (gia_flash_sale !== null && gia_flash_sale !== undefined && gia_flash_sale !== '') {
+      const fsPrice = Number(gia_flash_sale);
+      const fsQty = Number(flash_sale_so_luong || 0);
+      if (Number.isNaN(fsPrice) || fsPrice <= 0 || fsPrice >= Number(spRes.rows[0].gia_khuyen_mai)) {
+        return sendError(res, 'Giá Flash Sale phải > 0 và nhỏ hơn giá khuyến mãi hiện tại.', 400);
+      }
+      if (!flash_sale_bat_dau || !flash_sale_ket_thuc || new Date(flash_sale_bat_dau) >= new Date(flash_sale_ket_thuc)) {
+        return sendError(res, 'Thời gian bắt đầu Flash Sale phải nhỏ hơn thời gian kết thúc.', 400);
+      }
+      if (Number.isNaN(fsQty) || fsQty < 0) {
+        return sendError(res, 'Số suất Flash Sale phải >= 0.', 400);
+      }
+    }
+
     const { rows } = await db.query(
       `UPDATE san_pham
        SET gia_flash_sale = $1, flash_sale_bat_dau = $2, flash_sale_ket_thuc = $3, flash_sale_so_luong = $4
        WHERE ma_san_pham = $5 AND da_xoa = false
        RETURNING *`,
-      [gia_flash_sale ?? null, flash_sale_bat_dau || null, flash_sale_ket_thuc || null, Number(flash_sale_so_luong || 0), req.params.id]
+      [
+        gia_flash_sale !== null && gia_flash_sale !== undefined && gia_flash_sale !== '' ? Number(gia_flash_sale) : null,
+        flash_sale_bat_dau || null,
+        flash_sale_ket_thuc || null,
+        Math.max(0, Math.floor(Number(flash_sale_so_luong || 0))),
+        req.params.id,
+      ]
     );
-    if (rows.length === 0) return sendError(res, 'Không tìm thấy sản phẩm.', 404);
     return sendSuccess(res, rows[0], 'Cập nhật cấu hình Flash Sale thành công.');
   } catch (err) {
     return next(err);
@@ -437,14 +683,24 @@ router.patch('/products/:id/preorder-progress', async (req, res, next) => {
     }
 
     const deadline = new Date(Date.now() + RULES.PREORDER_SETTLEMENT_DAYS * 24 * 60 * 60 * 1000);
-    const notifiedOrders = await db.withTransaction(async (client) => {
+    const txResult = await db.withTransaction(async (client) => {
+      const spRes = await client.query(
+        `SELECT ma_san_pham, la_pre_order FROM san_pham WHERE ma_san_pham = $1 AND da_xoa = false FOR UPDATE`,
+        [req.params.id]
+      );
+      if (spRes.rows.length === 0) return { ok: false, status: 404, message: 'Không tìm thấy sản phẩm.' };
+      if (!spRes.rows[0].la_pre_order) {
+        return { ok: false, status: 400, message: 'Sản phẩm này không phải sản phẩm Pre-order.' };
+      }
+
       await client.query(
         `UPDATE san_pham SET tien_do_pre_order = $1 WHERE ma_san_pham = $2`,
         [tien_do_pre_order, req.params.id]
       );
 
-      if (tien_do_pre_order !== 'HANG_VE_KHO') return [];
+      if (tien_do_pre_order !== 'HANG_VE_KHO') return { ok: true, notifiedOrders: [] };
 
+      // Chỉ chuyển đơn DA_DAT_COC -> CHO_TAT_TOAN khi TẤT CẢ sản phẩm Pre-order trong đơn đó đã đạt HANG_VE_KHO
       const { rows: preOrders } = await client.query(
         `SELECT DISTINCT dh.ma_don_hang, dh.ma_hien_thi, dh.tien_con_lai_phai_tra, nd.email, nd.ho_ten
          FROM don_hang dh
@@ -452,7 +708,15 @@ router.patch('/products/:id/preorder-progress', async (req, res, next) => {
          JOIN nguoi_dung nd ON nd.ma_nguoi_dung = dh.ma_nguoi_dung
          WHERE ctdh.ma_san_pham = $1
            AND dh.loai_don_hang = $2
-           AND dh.trang_thai_don_hang = $3`,
+           AND dh.trang_thai_don_hang = $3
+           AND NOT EXISTS (
+             SELECT 1
+             FROM chi_tiet_don_hang c2
+             JOIN san_pham sp2 ON sp2.ma_san_pham = c2.ma_san_pham
+             WHERE c2.ma_don_hang = dh.ma_don_hang
+               AND sp2.la_pre_order = true
+               AND COALESCE(sp2.tien_do_pre_order, '') <> 'HANG_VE_KHO'
+           )`,
         [req.params.id, ORDER_TYPE.PRE_ORDER, ORDER_STATUS.DEPOSITED]
       );
 
@@ -473,11 +737,12 @@ router.patch('/products/:id/preorder-progress', async (req, res, next) => {
         );
       }
 
-      return preOrders;
+      return { ok: true, notifiedOrders: preOrders };
     });
 
-    // Gửi email nhắc tất toán 7 ngày cho từng khách hàng đặt cọc
-    for (const po of notifiedOrders) {
+    if (!txResult.ok) return sendError(res, txResult.message, txResult.status);
+
+    for (const po of txResult.notifiedOrders) {
       sendPreOrderReminderEmail({
         to: po.email,
         fullName: po.ho_ten,
@@ -489,7 +754,7 @@ router.patch('/products/:id/preorder-progress', async (req, res, next) => {
 
     return sendSuccess(
       res,
-      { tien_do_pre_order, notifiedCount: notifiedOrders.length },
+      { tien_do_pre_order, notifiedCount: txResult.notifiedOrders.length },
       'Cập nhật tiến độ Pre-order thành công.'
     );
   } catch (err) {
@@ -497,13 +762,16 @@ router.patch('/products/:id/preorder-progress', async (req, res, next) => {
   }
 });
 
-// CRUD Danh mục, Thương hiệu, Coupon (xóa mềm)
+// CRUD Danh mục, Thương hiệu, Coupon (thêm, sửa, xóa mềm)
 router.post('/categories', async (req, res, next) => {
   try {
     const { ten_danh_muc, duong_dan_slug, ma_danh_muc_cha } = req.body;
+    if (!ten_danh_muc || !duong_dan_slug) {
+      return sendError(res, 'Vui lòng nhập tên danh mục và đường dẫn slug.', 400);
+    }
     const { rows } = await db.query(
       `INSERT INTO danh_muc (ma_danh_muc, ten_danh_muc, duong_dan_slug, ma_danh_muc_cha) VALUES ($1,$2,$3,$4) RETURNING *`,
-      [uuidv4(), ten_danh_muc, duong_dan_slug, ma_danh_muc_cha || null]
+      [uuidv4(), String(ten_danh_muc).trim(), String(duong_dan_slug).trim(), ma_danh_muc_cha || null]
     );
     return sendSuccess(res, rows[0], 'Tạo danh mục thành công.', 201);
   } catch (err) {
@@ -511,9 +779,41 @@ router.post('/categories', async (req, res, next) => {
   }
 });
 
+router.put('/categories/:id', async (req, res, next) => {
+  try {
+    const { ten_danh_muc, duong_dan_slug, ma_danh_muc_cha } = req.body;
+    if (ma_danh_muc_cha && ma_danh_muc_cha === req.params.id) {
+      return sendError(res, 'Danh mục cha không thể là chính nó.', 400);
+    }
+    const { rows } = await db.query(
+      `UPDATE danh_muc
+       SET ten_danh_muc = COALESCE($1, ten_danh_muc),
+           duong_dan_slug = COALESCE($2, duong_dan_slug),
+           ma_danh_muc_cha = CASE WHEN $3::boolean THEN $4 ELSE ma_danh_muc_cha END
+       WHERE ma_danh_muc = $5 AND da_xoa = false
+       RETURNING *`,
+      [
+        ten_danh_muc ? String(ten_danh_muc).trim() : null,
+        duong_dan_slug ? String(duong_dan_slug).trim() : null,
+        ma_danh_muc_cha !== undefined,
+        ma_danh_muc_cha || null,
+        req.params.id,
+      ]
+    );
+    if (rows.length === 0) return sendError(res, 'Không tìm thấy danh mục.', 404);
+    return sendSuccess(res, rows[0], 'Cập nhật danh mục thành công.');
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.delete('/categories/:id', async (req, res, next) => {
   try {
-    await db.query(`UPDATE danh_muc SET da_xoa = true, thoi_gian_xoa = NOW() WHERE ma_danh_muc = $1`, [req.params.id]);
+    const { rowCount } = await db.query(
+      `UPDATE danh_muc SET da_xoa = true, thoi_gian_xoa = NOW() WHERE ma_danh_muc = $1 AND da_xoa = false`,
+      [req.params.id]
+    );
+    if (rowCount === 0) return sendError(res, 'Không tìm thấy danh mục để xóa.', 404);
     return sendSuccess(res, null, 'Đã xóa mềm danh mục.');
   } catch (err) {
     return next(err);
@@ -523,9 +823,10 @@ router.delete('/categories/:id', async (req, res, next) => {
 router.post('/brands', async (req, res, next) => {
   try {
     const { ten_thuong_hieu, quoc_gia = 'Nhật Bản', logo_url } = req.body;
+    if (!ten_thuong_hieu) return sendError(res, 'Vui lòng nhập tên thương hiệu.', 400);
     const { rows } = await db.query(
       `INSERT INTO thuong_hieu (ma_thuong_hieu, ten_thuong_hieu, quoc_gia, logo_url) VALUES ($1,$2,$3,$4) RETURNING *`,
-      [uuidv4(), ten_thuong_hieu, quoc_gia, logo_url || null]
+      [uuidv4(), String(ten_thuong_hieu).trim(), String(quoc_gia || 'Nhật Bản').trim(), logo_url || null]
     );
     return sendSuccess(res, rows[0], 'Tạo thương hiệu thành công.', 201);
   } catch (err) {
@@ -533,10 +834,50 @@ router.post('/brands', async (req, res, next) => {
   }
 });
 
+router.put('/brands/:id', async (req, res, next) => {
+  try {
+    const { ten_thuong_hieu, quoc_gia, logo_url } = req.body;
+    const { rows } = await db.query(
+      `UPDATE thuong_hieu
+       SET ten_thuong_hieu = COALESCE($1, ten_thuong_hieu),
+           quoc_gia = COALESCE($2, quoc_gia),
+           logo_url = CASE WHEN $3::boolean THEN $4 ELSE logo_url END
+       WHERE ma_thuong_hieu = $5 AND da_xoa = false
+       RETURNING *`,
+      [
+        ten_thuong_hieu ? String(ten_thuong_hieu).trim() : null,
+        quoc_gia ? String(quoc_gia).trim() : null,
+        logo_url !== undefined,
+        logo_url || null,
+        req.params.id,
+      ]
+    );
+    if (rows.length === 0) return sendError(res, 'Không tìm thấy thương hiệu.', 404);
+    return sendSuccess(res, rows[0], 'Cập nhật thương hiệu thành công.');
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.delete('/brands/:id', async (req, res, next) => {
   try {
-    await db.query(`UPDATE thuong_hieu SET da_xoa = true, thoi_gian_xoa = NOW() WHERE ma_thuong_hieu = $1`, [req.params.id]);
+    const { rowCount } = await db.query(
+      `UPDATE thuong_hieu SET da_xoa = true, thoi_gian_xoa = NOW() WHERE ma_thuong_hieu = $1 AND da_xoa = false`,
+      [req.params.id]
+    );
+    if (rowCount === 0) return sendError(res, 'Không tìm thấy thương hiệu để xóa.', 404);
     return sendSuccess(res, null, 'Đã xóa mềm thương hiệu.');
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get('/coupons', async (req, res, next) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT * FROM ma_giam_gia WHERE da_xoa = false ORDER BY ngay_het_han DESC`
+    );
+    return sendSuccess(res, rows);
   } catch (err) {
     return next(err);
   }
@@ -544,11 +885,41 @@ router.delete('/brands/:id', async (req, res, next) => {
 
 router.post('/coupons', async (req, res, next) => {
   try {
-    const { ma_code, loai_giam_gia, gia_tri_giam, don_hang_toi_thieu = 0, hang_ap_dung = 'TAT_CA', so_luong_con_lai = 100, ngay_het_han } = req.body;
+    const {
+      ma_code,
+      loai_giam_gia,
+      gia_tri_giam,
+      don_hang_toi_thieu = 0,
+      hang_ap_dung = 'TAT_CA',
+      so_luong_con_lai = 100,
+      ngay_het_han,
+    } = req.body;
+    const validTypes = ['PHAN_TRAM', 'SO_TIEN_CO_DINH', 'FREESHIP'];
+    const validTiers = ['TAT_CA', 'NEWBIE', 'ME_NHUA', 'NGHIEN_NHUA', 'TRUM_NHUA'];
+    if (!ma_code || !validTypes.includes(loai_giam_gia) || !ngay_het_han) {
+      return sendError(res, 'Vui lòng nhập đầy đủ mã voucher, loại giảm giá hợp lệ và ngày hết hạn.', 400);
+    }
+    if (!validTiers.includes(hang_ap_dung)) {
+      return sendError(res, 'Hạng áp dụng không hợp lệ.', 400);
+    }
+    const val = Number(gia_tri_giam);
+    if (Number.isNaN(val) || val <= 0 || (loai_giam_gia === 'PHAN_TRAM' && val > 100)) {
+      return sendError(res, 'Giá trị giảm không hợp lệ (giảm % phải từ 1 đến 100).', 400);
+    }
+
     const { rows } = await db.query(
       `INSERT INTO ma_giam_gia (ma_voucher, ma_code, loai_giam_gia, gia_tri_giam, don_hang_toi_thieu, hang_ap_dung, so_luong_con_lai, ngay_het_han)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-      [uuidv4(), String(ma_code).toUpperCase().trim(), loai_giam_gia, Number(gia_tri_giam), Number(don_hang_toi_thieu), hang_ap_dung, Number(so_luong_con_lai), ngay_het_han]
+      [
+        uuidv4(),
+        String(ma_code).toUpperCase().trim(),
+        loai_giam_gia,
+        val,
+        Math.max(0, Number(don_hang_toi_thieu || 0)),
+        hang_ap_dung,
+        Math.max(0, Math.floor(Number(so_luong_con_lai || 0))),
+        ngay_het_han,
+      ]
     );
     return sendSuccess(res, rows[0], 'Tạo mã giảm giá thành công.', 201);
   } catch (err) {
@@ -556,9 +927,53 @@ router.post('/coupons', async (req, res, next) => {
   }
 });
 
+router.put('/coupons/:id', async (req, res, next) => {
+  try {
+    const {
+      ma_code,
+      loai_giam_gia,
+      gia_tri_giam,
+      don_hang_toi_thieu,
+      hang_ap_dung,
+      so_luong_con_lai,
+      ngay_het_han,
+    } = req.body;
+    const { rows } = await db.query(
+      `UPDATE ma_giam_gia
+       SET ma_code = COALESCE($1, ma_code),
+           loai_giam_gia = COALESCE($2, loai_giam_gia),
+           gia_tri_giam = COALESCE($3, gia_tri_giam),
+           don_hang_toi_thieu = COALESCE($4, don_hang_toi_thieu),
+           hang_ap_dung = COALESCE($5, hang_ap_dung),
+           so_luong_con_lai = COALESCE($6, so_luong_con_lai),
+           ngay_het_han = COALESCE($7, ngay_het_han)
+       WHERE ma_voucher = $8 AND da_xoa = false
+       RETURNING *`,
+      [
+        ma_code ? String(ma_code).toUpperCase().trim() : null,
+        loai_giam_gia || null,
+        gia_tri_giam ?? null,
+        don_hang_toi_thieu ?? null,
+        hang_ap_dung || null,
+        so_luong_con_lai ?? null,
+        ngay_het_han || null,
+        req.params.id,
+      ]
+    );
+    if (rows.length === 0) return sendError(res, 'Không tìm thấy mã giảm giá.', 404);
+    return sendSuccess(res, rows[0], 'Cập nhật mã giảm giá thành công.');
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.delete('/coupons/:id', async (req, res, next) => {
   try {
-    await db.query(`UPDATE ma_giam_gia SET da_xoa = true, thoi_gian_xoa = NOW() WHERE ma_voucher = $1`, [req.params.id]);
+    const { rowCount } = await db.query(
+      `UPDATE ma_giam_gia SET da_xoa = true, thoi_gian_xoa = NOW() WHERE ma_voucher = $1 AND da_xoa = false`,
+      [req.params.id]
+    );
+    if (rowCount === 0) return sendError(res, 'Không tìm thấy mã giảm giá để xóa.', 404);
     return sendSuccess(res, null, 'Đã xóa mềm mã giảm giá.');
   } catch (err) {
     return next(err);
@@ -575,47 +990,76 @@ router.patch('/returns/:id/approve', async (req, res, next) => {
       return sendError(res, 'Quyết định không hợp lệ (DA_DUYET_DOI_HANG, DA_HOAN_TIEN, TU_CHOI).', 400);
     }
 
-    const { rows } = await db.query(
-      `SELECT yc.*, dh.ma_hien_thi, dh.ma_giao_dich_momo, dh.phuong_thuc_thanh_toan, dh.tong_thanh_toan
-       FROM yeu_cau_doi_tra yc
-       JOIN don_hang dh ON dh.ma_don_hang = yc.ma_don_hang
-       WHERE yc.ma_yeu_cau = $1`,
-      [req.params.id]
-    );
-    if (rows.length === 0) return sendError(res, 'Không tìm thấy phiếu đổi trả.', 404);
-    const ret = rows[0];
-
-    let momoRefundId = null;
-    if (decision === 'DA_HOAN_TIEN' && ret.phuong_thuc_thanh_toan === 'MOMO' && ret.ma_giao_dich_momo) {
-      const rfRes = await refundPayment({
-        orderId: `${ret.ma_hien_thi}-RET-${Date.now()}`,
-        requestId: `RET-${Date.now()}`,
-        amount: Math.round(Number(ret.so_tien_hoan || ret.tong_thanh_toan)),
-        transId: ret.ma_giao_dich_momo,
-        description: `Hoàn tiền đổi trả đơn ${ret.ma_hien_thi}`,
-      });
-      momoRefundId = String(rfRes.transId || rfRes.requestId || '');
-    }
-
-    const { rows: updated } = await db.query(
-      `UPDATE yeu_cau_doi_tra
-       SET trang_thai_yeu_cau = $1,
-           ma_hoan_tien_momo = COALESCE($2, ma_hoan_tien_momo),
-           ghi_chu_admin = COALESCE($3, ghi_chu_admin),
-           ngay_xu_ly = NOW()
-       WHERE ma_yeu_cau = $4
-       RETURNING *`,
-      [decision, momoRefundId, ghi_chu_admin || null, req.params.id]
-    );
-
-    if (decision === 'DA_HOAN_TIEN') {
-      await db.query(
-        `UPDATE don_hang SET trang_thai_thanh_toan = $1, ngay_cap_nhat = NOW() WHERE ma_don_hang = $2`,
-        [PAYMENT_STATUS.REFUNDED, ret.ma_don_hang]
+    const txResult = await db.withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT yc.*, dh.ma_hien_thi, dh.ma_giao_dich_momo, dh.phuong_thuc_thanh_toan, dh.tong_thanh_toan
+         FROM yeu_cau_doi_tra yc
+         JOIN don_hang dh ON dh.ma_don_hang = yc.ma_don_hang
+         WHERE yc.ma_yeu_cau = $1
+         FOR UPDATE OF yc, dh`,
+        [req.params.id]
       );
-    }
+      if (rows.length === 0) return { ok: false, status: 404, message: 'Không tìm thấy phiếu đổi trả.' };
+      const ret = rows[0];
 
-    return sendSuccess(res, updated[0], 'Đã phê duyệt yêu cầu đổi trả / hoàn tiền.');
+      if (ret.trang_thai_yeu_cau !== 'DANG_CHO_DUYET') {
+        return {
+          ok: false,
+          status: 409,
+          message: `Phiếu đổi trả đã được xử lý trước đó (${ret.trang_thai_yeu_cau}), không thể phê duyệt lại.`,
+        };
+      }
+
+      if (decision !== 'TU_CHOI' && ret.ket_qua_kiem_dinh !== 'NGUYEN_VEN') {
+        return {
+          ok: false,
+          status: 400,
+          message: 'Chỉ được duyệt đổi kit mới hoặc hoàn tiền sau khi Nhân viên kho kiểm định đạt NGUYEN_VEN.',
+        };
+      }
+
+      let momoRefundId = null;
+      if (decision === 'DA_HOAN_TIEN' && ret.phuong_thuc_thanh_toan === 'MOMO' && ret.ma_giao_dich_momo) {
+        const rfRes = await refundPayment({
+          orderId: `${ret.ma_hien_thi}-RET-${Date.now()}`,
+          requestId: `RET-${Date.now()}`,
+          amount: Math.round(Number(ret.so_tien_hoan || ret.tong_thanh_toan)),
+          transId: ret.ma_giao_dich_momo,
+          description: `Hoàn tiền đổi trả đơn ${ret.ma_hien_thi}`,
+        });
+        if (Number(rfRes?.resultCode) !== 0) {
+          return {
+            ok: false,
+            status: 502,
+            message: `MoMo từ chối lệnh hoàn tiền (code ${rfRes?.resultCode}): ${rfRes?.message || 'Vui lòng kiểm tra lại cấu hình MoMo.'}`,
+          };
+        }
+        momoRefundId = String(rfRes.transId || rfRes.requestId || '');
+      }
+
+      const { rows: updated } = await client.query(
+        `UPDATE yeu_cau_doi_tra
+         SET trang_thai_yeu_cau = $1,
+             ma_hoan_tien_momo = COALESCE($2, ma_hoan_tien_momo),
+             ghi_chu_admin = COALESCE($3, ghi_chu_admin),
+             ngay_xu_ly = NOW()
+         WHERE ma_yeu_cau = $4
+         RETURNING *`,
+        [decision, momoRefundId, String(ghi_chu_admin || '').trim() || null, req.params.id]
+      );
+
+      if (decision === 'DA_HOAN_TIEN') {
+        await client.query(
+          `UPDATE don_hang SET trang_thai_thanh_toan = $1, ngay_cap_nhat = NOW() WHERE ma_don_hang = $2`,
+          [PAYMENT_STATUS.REFUNDED, ret.ma_don_hang]
+        );
+      }
+
+      return { ok: true, data: updated[0] };
+    });
+
+    if (!txResult.ok) return sendError(res, txResult.message, txResult.status);
+    return sendSuccess(res, txResult.data, 'Đã phê duyệt yêu cầu đổi trả / hoàn tiền.');
   } catch (err) {
     return next(err);
   }
@@ -637,9 +1081,27 @@ router.get('/reviews', async (req, res, next) => {
   }
 });
 
+router.patch('/reviews/:id/status', async (req, res, next) => {
+  try {
+    const { trang_thai_duyet } = req.body;
+    if (!['CHO_DUYET', 'DA_DUYET', 'BI_TU_CHOI'].includes(trang_thai_duyet)) {
+      return sendError(res, 'Trạng thái duyệt không hợp lệ (CHO_DUYET, DA_DUYET, BI_TU_CHOI).', 400);
+    }
+    const { rows } = await db.query(
+      `UPDATE danh_gia_san_pham SET trang_thai_duyet = $1 WHERE ma_danh_gia = $2 RETURNING *`,
+      [trang_thai_duyet, req.params.id]
+    );
+    if (rows.length === 0) return sendError(res, 'Không tìm thấy đánh giá.', 404);
+    return sendSuccess(res, rows[0], 'Đã cập nhật trạng thái kiểm duyệt đánh giá.');
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.delete('/reviews/:id', async (req, res, next) => {
   try {
-    await db.query(`DELETE FROM danh_gia_san_pham WHERE ma_danh_gia = $1`, [req.params.id]);
+    const { rowCount } = await db.query(`DELETE FROM danh_gia_san_pham WHERE ma_danh_gia = $1`, [req.params.id]);
+    if (rowCount === 0) return sendError(res, 'Không tìm thấy đánh giá để xóa.', 404);
     return sendSuccess(res, null, 'Đã xóa đánh giá vi phạm / rác.');
   } catch (err) {
     return next(err);

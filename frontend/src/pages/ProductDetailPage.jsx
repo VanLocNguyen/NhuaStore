@@ -19,11 +19,16 @@ import ProductCard from '../components/ProductCard';
 import {
   formatVnd,
   formatDate,
+  getEffectivePrice,
+  getPreOrderDeposit,
+  handleImgError,
   resolveAssetUrl,
   PREORDER_STAGE_LABELS,
   DIFFICULTY_LABELS,
+  IMAGE_GROUP_LABELS,
   parseMultilineItems,
 } from '../utils/format';
+import { getZaloChatUrl } from '../utils/zalo';
 
 export default function ProductDetailPage() {
   const { slug } = useParams();
@@ -38,12 +43,14 @@ export default function ProductDetailPage() {
     toggleWishlist,
     recentlyViewed,
     recordRecentlyViewed,
+    showToast,
   } = useCart();
 
   const [product, setProduct] = useState(null);
   const [related, setRelated] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [imgGroup, setImgGroup] = useState('ALL');
   const [imgIdx, setImgIdx] = useState(0);
   const [qty, setQty] = useState(1);
   const [descExpanded, setDescExpanded] = useState(true);
@@ -52,8 +59,10 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     let active = true;
+    window.scrollTo(0, 0);
     setLoading(true);
     setError('');
+    setImgGroup('ALL');
     setImgIdx(0);
     setQty(1);
     setDescExpanded(true);
@@ -116,11 +125,19 @@ export default function ProductDetailPage() {
     );
   }
 
-  const images =
+  const allImages =
     product.hinh_anh?.length > 0
       ? product.hinh_anh
       : [{ ma_hinh_anh: 'fallback', duong_dan_anh: '/logo-nhua-store.jpg', loai_hinh_anh: 'ANH_HOP' }];
-  const currentImg = images[imgIdx] || images[0];
+  const availableGroups = ['ANH_HOP', 'ANH_MO_HINH', 'ANH_RUNNER', 'ANH_PHU_KIEN'].filter((g) =>
+    allImages.some((im) => im.loai_hinh_anh === g)
+  );
+  const images =
+    imgGroup === 'ALL'
+      ? allImages
+      : allImages.filter((im) => im.loai_hinh_anh === imgGroup);
+  const safeImages = images.length > 0 ? images : allImages;
+  const currentImg = safeImages[imgIdx] || safeImages[0];
 
   const isPreOrder = Boolean(product.la_pre_order || product.trang_thai_hang === 'PRE_ORDER');
   const isFlashSale = Boolean(product.dang_flash_sale);
@@ -129,12 +146,9 @@ export default function ProductDetailPage() {
     : product.trang_thai_hang === 'HET_HANG' || Number(product.so_luong_kha_dung || 0) <= 0;
   const maxQty = Math.max(1, isPreOrder ? Number(product.so_slot_pre_order || 0) : Number(product.so_luong_kha_dung || 0));
 
-  const displayPrice = isFlashSale ? Number(product.gia_flash_sale) : Number(product.gia_khuyen_mai);
+  const displayPrice = getEffectivePrice(product);
   const listPrice = Number(product.gia_niem_yet);
-  const depositPerUnit =
-    Number(product.tien_coc_pre_order || 0) > 0
-      ? Number(product.tien_coc_pre_order)
-      : Math.round((displayPrice * Number(product.ty_le_coc_pre_order || 25)) / 100);
+  const depositPerUnit = getPreOrderDeposit(product);
 
   const isWishlisted = wishlistIds.includes(product.ma_san_pham);
   const isCompared = compareIds.includes(product.ma_san_pham);
@@ -171,7 +185,9 @@ export default function ProductDetailPage() {
       <nav className="text-xs text-neutral-500">
         <Link to="/" className="hover:text-brand-orange">Trang chủ</Link>
         <span className="mx-1.5">/</span>
-        <span>{product.ten_danh_muc}</span>
+        <Link to={`/?danh_muc=${product.ma_danh_muc}`} className="hover:text-brand-orange">
+          {product.ten_danh_muc}
+        </Link>
         <span className="mx-1.5">/</span>
         <span className="font-semibold text-brand-navy">{product.ten_san_pham}</span>
       </nav>
@@ -179,16 +195,46 @@ export default function ProductDetailPage() {
       {/* TOP 3-COLUMN WHITE HERO CARD (Theo mẫu tham khảo + Hướng A) */}
       <section className="rounded-lg border border-neutral-200 bg-white p-4 sm:p-5">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* COL 1 (5 cols): Vertical Left Thumbnails + Main Image with < > arrows */}
-          <div className="lg:col-span-5">
+          {/* COL 1 (5 cols): 4-Group Image Tabs + Vertical Thumbnails + Main Image */}
+          <div className="space-y-2.5 lg:col-span-5">
+            {availableGroups.length > 1 && (
+              <div className="flex flex-wrap gap-1 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => { setImgGroup('ALL'); setImgIdx(0); }}
+                  className={`rounded border px-2 py-1 font-bold transition ${
+                    imgGroup === 'ALL'
+                      ? 'border-brand-navy bg-brand-navy text-white'
+                      : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-brand-navy'
+                  }`}
+                >
+                  Tất cả ({allImages.length})
+                </button>
+                {availableGroups.map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    onClick={() => { setImgGroup(g); setImgIdx(0); }}
+                    className={`rounded border px-2 py-1 font-bold transition ${
+                      imgGroup === g
+                        ? 'border-brand-orange bg-brand-orange text-white'
+                        : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:border-brand-navy'
+                    }`}
+                  >
+                    {IMAGE_GROUP_LABELS[g] || g} ({allImages.filter((im) => im.loai_hinh_anh === g).length})
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="flex flex-col-reverse gap-2.5 sm:flex-row">
-              <div className="flex shrink-0 gap-2 overflow-x-auto no-scrollbar sm:w-16 sm:flex-col sm:overflow-visible">
-                {images.map((im, idx) => (
+              <div className="flex shrink-0 gap-2 overflow-x-auto no-scrollbar sm:max-h-[340px] sm:w-16 sm:flex-col sm:overflow-y-auto">
+                {safeImages.map((im, idx) => (
                   <button
                     key={im.ma_hinh_anh}
                     type="button"
                     onClick={() => setImgIdx(idx)}
-                    title={im.loai_hinh_anh}
+                    title={IMAGE_GROUP_LABELS[im.loai_hinh_anh] || im.loai_hinh_anh}
                     className={`h-14 w-16 shrink-0 overflow-hidden rounded border-2 bg-white transition sm:h-16 sm:w-16 ${
                       idx === imgIdx
                         ? 'border-brand-navy'
@@ -197,7 +243,8 @@ export default function ProductDetailPage() {
                   >
                     <img
                       src={resolveAssetUrl(im.duong_dan_anh)}
-                      alt={im.loai_hinh_anh}
+                      alt={IMAGE_GROUP_LABELS[im.loai_hinh_anh] || im.loai_hinh_anh}
+                      onError={handleImgError}
                       className="h-full w-full object-contain p-0.5"
                     />
                   </button>
@@ -208,8 +255,15 @@ export default function ProductDetailPage() {
                 <img
                   src={resolveAssetUrl(currentImg.duong_dan_anh)}
                   alt={product.ten_san_pham}
+                  onError={handleImgError}
                   className="h-full w-full object-contain p-2"
                 />
+
+                {currentImg.loai_hinh_anh && (
+                  <span className="absolute left-2.5 top-2.5 rounded bg-brand-navy/80 px-2 py-0.5 text-[10px] font-bold text-white">
+                    {IMAGE_GROUP_LABELS[currentImg.loai_hinh_anh] || currentImg.loai_hinh_anh}
+                  </span>
+                )}
 
                 {/* Top-right Wishlist Heart */}
                 <button
@@ -225,11 +279,11 @@ export default function ProductDetailPage() {
                   <Heart className={`h-4 w-4 ${isWishlisted ? 'fill-red-600 text-red-600' : ''}`} />
                 </button>
 
-                {images.length > 1 && (
+                {safeImages.length > 1 && (
                   <>
                     <button
                       type="button"
-                      onClick={() => setImgIdx((i) => (i - 1 + images.length) % images.length)}
+                      onClick={() => setImgIdx((i) => (i - 1 + safeImages.length) % safeImages.length)}
                       aria-label="Ảnh trước"
                       className="absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-neutral-200 bg-white/90 text-brand-navy shadow hover:bg-brand-navy hover:text-white"
                     >
@@ -237,14 +291,14 @@ export default function ProductDetailPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setImgIdx((i) => (i + 1) % images.length)}
+                      onClick={() => setImgIdx((i) => (i + 1) % safeImages.length)}
                       aria-label="Ảnh tiếp theo"
                       className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-neutral-200 bg-white/90 text-brand-navy shadow hover:bg-brand-navy hover:text-white"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
                     <span className="absolute bottom-2 right-2 rounded bg-brand-navy/80 px-2 py-0.5 font-mono text-[11px] text-white">
-                      {imgIdx + 1}/{images.length}
+                      {imgIdx + 1}/{safeImages.length}
                     </span>
                   </>
                 )}
@@ -324,7 +378,7 @@ export default function ProductDetailPage() {
                   }`}
                 >
                   {isPreOrder
-                    ? `Đặt cọc ${product.ty_le_coc_pre_order || 25}% (${formatVnd(depositPerUnit)})`
+                    ? `Đặt cọc ${Number(product.tien_coc_pre_order || 0) > 0 ? formatVnd(depositPerUnit) : `${product.ty_le_coc_pre_order || 30}% (${formatVnd(depositPerUnit)})`}`
                     : 'Hàng có sẵn'}
                 </span>
                 {product.chieu_cao_cm && (
@@ -437,6 +491,19 @@ export default function ProductDetailPage() {
                   <Scale className="h-3.5 w-3.5" /> {isCompared ? 'Đã chọn SS' : 'So sánh'}
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const text = `Mình cần tư vấn sản phẩm Nhựa Store: ${product.ten_san_pham} (${window.location.href})`;
+                  navigator.clipboard?.writeText(text).catch(() => {});
+                  showToast(`Đã sao chép tên "${product.ten_san_pham}" — dán vào Zalo để gửi nhân viên!`);
+                  window.open(getZaloChatUrl(), '_blank', 'noopener,noreferrer');
+                }}
+                className="w-full rounded-md border border-[#0068FF] bg-[#0068FF]/5 py-2 text-xs font-bold text-[#0068FF] transition hover:bg-[#0068FF] hover:text-white"
+              >
+                Tư vấn mẫu này qua Zalo OA (tự copy tên SP)
+              </button>
 
               <div className="flex items-center justify-between rounded-md border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-700">
                 <span>
@@ -693,6 +760,7 @@ export default function ProductDetailPage() {
                   <img
                     src={resolveAssetUrl(r.link_anh_thanh_pham)}
                     alt="Ảnh thành phẩm"
+                    onError={handleImgError}
                     className="h-32 w-full rounded border border-neutral-200 bg-white object-cover"
                   />
                 )}

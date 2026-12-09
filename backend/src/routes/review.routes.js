@@ -1,14 +1,14 @@
 const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../config/db');
-const { ORDER_STATUS } = require('../config/constants');
+const { ORDER_STATUS, PAYMENT_STATUS } = require('../config/constants');
 const { requireAuth } = require('../middlewares/auth.middleware');
 const { sendSuccess, sendError } = require('../utils/response');
 
 const router = express.Router();
 router.use(requireAuth);
 
-// Danh sách các sản phẩm đã mua HOÀN_THÀNH nhưng chưa đánh giá
+// Danh sách các sản phẩm đã mua HOÀN_THÀNH (không bị hoàn tiền) nhưng chưa đánh giá
 router.get('/eligible', async (req, res, next) => {
   try {
     const { rows } = await db.query(
@@ -20,9 +20,10 @@ router.get('/eligible', async (req, res, next) => {
        LEFT JOIN danh_gia_san_pham dg ON dg.ma_chi_tiet_don = ctdh.ma_chi_tiet_don
        WHERE dh.ma_nguoi_dung = $1
          AND dh.trang_thai_don_hang = $2
+         AND dh.trang_thai_thanh_toan <> $3
          AND dg.ma_danh_gia IS NULL
        ORDER BY dh.ngay_hoan_thanh DESC`,
-      [req.user.ma_nguoi_dung, ORDER_STATUS.COMPLETED]
+      [req.user.ma_nguoi_dung, ORDER_STATUS.COMPLETED, PAYMENT_STATUS.REFUNDED]
     );
     return sendSuccess(res, rows, 'Lấy danh sách sản phẩm đủ điều kiện đánh giá thành công.');
   } catch (err) {
@@ -30,7 +31,7 @@ router.get('/eligible', async (req, res, next) => {
   }
 });
 
-// Gửi đánh giá 1-5 sao (duy nhất 1 lần / chi tiết đơn đã HOÀN_THÀNH)
+// Gửi đánh giá 1-5 sao (duy nhất 1 lần / chi tiết đơn đã HOÀN_THÀNH, chờ Admin kiểm duyệt)
 router.post('/', async (req, res, next) => {
   try {
     const { ma_chi_tiet_don, so_sao, noi_dung_nhan_xet, link_anh_thanh_pham } = req.body;
@@ -40,7 +41,7 @@ router.post('/', async (req, res, next) => {
     }
 
     const verifyRes = await db.query(
-      `SELECT ctdh.ma_chi_tiet_don, dh.ma_nguoi_dung, dh.trang_thai_don_hang
+      `SELECT ctdh.ma_chi_tiet_don, dh.ma_nguoi_dung, dh.trang_thai_don_hang, dh.trang_thai_thanh_toan
        FROM chi_tiet_don_hang ctdh
        JOIN don_hang dh ON dh.ma_don_hang = ctdh.ma_don_hang
        WHERE ctdh.ma_chi_tiet_don = $1`,
@@ -57,6 +58,9 @@ router.post('/', async (req, res, next) => {
     if (item.trang_thai_don_hang !== ORDER_STATUS.COMPLETED) {
       return sendError(res, 'Chỉ được đánh giá sau khi đơn hàng đạt trạng thái HOÀN_THÀNH.', 400);
     }
+    if (item.trang_thai_thanh_toan === PAYMENT_STATUS.REFUNDED) {
+      return sendError(res, 'Không thể đánh giá sản phẩm thuộc đơn hàng đã hoàn tiền.', 400);
+    }
 
     const dup = await db.query(`SELECT ma_danh_gia FROM danh_gia_san_pham WHERE ma_chi_tiet_don = $1`, [
       ma_chi_tiet_don,
@@ -68,19 +72,24 @@ router.post('/', async (req, res, next) => {
     const { rows } = await db.query(
       `INSERT INTO danh_gia_san_pham (
          ma_danh_gia, ma_chi_tiet_don, ma_nguoi_dung, so_sao, noi_dung_nhan_xet, link_anh_thanh_pham, trang_thai_duyet
-       ) VALUES ($1, $2, $3, $4, $5, $6, 'DA_DUYET')
+       ) VALUES ($1, $2, $3, $4, $5, $6, 'CHO_DUYET')
        RETURNING *`,
       [
         uuidv4(),
         ma_chi_tiet_don,
         req.user.ma_nguoi_dung,
         rating,
-        noi_dung_nhan_xet || '',
-        link_anh_thanh_pham || null,
+        String(noi_dung_nhan_xet || '').trim(),
+        link_anh_thanh_pham ? String(link_anh_thanh_pham).trim() : null,
       ]
     );
 
-    return sendSuccess(res, rows[0], 'Cảm ơn bạn đã đánh giá sản phẩm!', 201);
+    return sendSuccess(
+      res,
+      rows[0],
+      'Cảm ơn bạn đã đánh giá! Đánh giá đang chờ Quản trị viên kiểm duyệt hiển thị.',
+      201
+    );
   } catch (err) {
     return next(err);
   }

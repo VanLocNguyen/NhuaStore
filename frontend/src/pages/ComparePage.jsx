@@ -4,7 +4,14 @@ import { Scale, X } from 'lucide-react';
 import api from '../services/api';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { formatVnd, resolveAssetUrl, DIFFICULTY_LABELS } from '../utils/format';
+import {
+  formatVnd,
+  getEffectivePrice,
+  getPreOrderDeposit,
+  handleImgError,
+  resolveAssetUrl,
+  DIFFICULTY_LABELS,
+} from '../utils/format';
 
 export default function ComparePage() {
   const { compareIds, toggleCompare, setCompareIds, addToCart, setBuyNowItem } = useCart();
@@ -61,9 +68,11 @@ export default function ComparePage() {
     {
       label: 'Tình trạng kho',
       fn: (i) =>
-        i.la_pre_order
-          ? `Pre-order (Cọc ${formatVnd(i.tien_coc_pre_order)} • Còn ${i.so_slot_pre_order} slot)`
-          : `Có sẵn (${i.so_luong_kha_dung} hộp)`,
+        i.la_pre_order || i.trang_thai_hang === 'PRE_ORDER'
+          ? `Pre-order (Cọc ${formatVnd(getPreOrderDeposit(i))} • Còn ${i.so_slot_pre_order} slot)`
+          : i.trang_thai_hang === 'HET_HANG' || Number(i.so_luong_kha_dung || 0) <= 0
+            ? 'Tạm hết hàng'
+            : `Có sẵn (${i.so_luong_kha_dung} hộp)`,
     },
     { label: 'Phụ kiện kèm theo', fn: (i) => i.phu_kien_kem_theo || '—', preLine: true },
   ].filter((r) => {
@@ -163,12 +172,17 @@ export default function ComparePage() {
                     <th className="w-40 bg-neutral-50 p-4 font-bold text-neutral-500">Sản phẩm</th>
                     {items.map((p) => {
                       const isPre = Boolean(p.la_pre_order || p.trang_thai_hang === 'PRE_ORDER');
+                      const isOut = isPre
+                        ? Number(p.so_slot_pre_order || 0) <= 0
+                        : p.trang_thai_hang === 'HET_HANG' || Number(p.so_luong_kha_dung || 0) <= 0;
+                      const displayPrice = getEffectivePrice(p);
                       return (
                         <th key={p.ma_san_pham} className="border-l border-neutral-200 p-4">
                           <div className="relative mb-2.5 aspect-[4/3] overflow-hidden rounded border border-neutral-200 bg-white">
                             <img
                               src={resolveAssetUrl(p.anh_chinh)}
                               alt={p.ten_san_pham}
+                              onError={handleImgError}
                               className="h-full w-full object-contain p-1.5"
                             />
                             <button
@@ -185,25 +199,36 @@ export default function ComparePage() {
                           >
                             {p.ten_san_pham}
                           </Link>
-                          <div className="mt-1 font-mono text-base font-black text-red-600">
-                            {formatVnd(p.gia_khuyen_mai)}
+                          <div className="mt-1 flex items-baseline gap-1.5">
+                            <span className="font-mono text-base font-black text-red-600">
+                              {formatVnd(displayPrice)}
+                            </span>
+                            {p.dang_flash_sale && (
+                              <span className="rounded bg-red-600 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
+                                FLASH
+                              </span>
+                            )}
                           </div>
                           <div className="mt-2.5 flex gap-1.5">
                             <button
                               type="button"
+                              disabled={isOut}
                               onClick={() => handleQuickBuy(p)}
                               className={`flex-1 rounded py-1.5 font-bold text-white ${
-                                isPre
-                                  ? 'bg-brand-orange hover:bg-brand-orangeHover'
-                                  : 'bg-brand-navy hover:bg-brand-orange'
+                                isOut
+                                  ? 'cursor-not-allowed bg-neutral-300 text-neutral-500'
+                                  : isPre
+                                    ? 'bg-brand-orange hover:bg-brand-orangeHover'
+                                    : 'bg-brand-navy hover:bg-brand-orange'
                               }`}
                             >
-                              {isPre ? 'Đặt cọc' : 'Mua ngay'}
+                              {isOut ? 'Hết hàng' : isPre ? 'Đặt cọc' : 'Mua ngay'}
                             </button>
                             <button
                               type="button"
+                              disabled={isOut}
                               onClick={() => addToCart(p, 1)}
-                              className="rounded border border-neutral-300 px-2.5 py-1.5 font-semibold hover:border-brand-navy"
+                              className="rounded border border-neutral-300 px-2.5 py-1.5 font-semibold hover:border-brand-navy disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               + Giỏ
                             </button>

@@ -5,7 +5,7 @@ import api from '../services/api';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import ProductCard from '../components/ProductCard';
-import { formatVnd, formatDate, resolveAssetUrl } from '../utils/format';
+import { formatVnd, formatDate, getEffectivePrice, handleImgError, resolveAssetUrl } from '../utils/format';
 
 const PRICE_RANGES = [
   { label: 'Tất cả mức giá', min: '', max: '' },
@@ -18,12 +18,14 @@ const PRICE_RANGES = [
 
 // Chỉ áp dụng các dòng cấp độ (Grade) cho sản phẩm Gundam thuộc thương hiệu Bandai Spirits
 const QUICK_GRADES = ['SD', 'EG', 'HG', 'HGUC', 'RG', 'MG', 'MG Ver.Ka', 'MGEX', 'PG', 'PG Unleashed', 'FM', 'RE/100'];
+const QUICK_SCALES = ['1/144', '1/100', '1/72', '1/60', '1/12', 'Non-scale'];
 
 export default function HomePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [products, setProducts] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0 });
   const [categories, setCategories] = useState([]);
+  const [allCategories, setAllCategories] = useState([]);
   const [brands, setBrands] = useState([]);
   const [coupons, setCoupons] = useState([]);
   const [articles, setArticles] = useState([]);
@@ -47,6 +49,7 @@ export default function HomePage() {
   const danh_muc = searchParams.get('danh_muc') || '';
   const thuong_hieu = searchParams.get('thuong_hieu') || '';
   const grade = searchParams.get('grade') || '';
+  const ti_le = searchParams.get('ti_le') || '';
   const trang_thai = searchParams.get('trang_thai') || '';
   const flash_sale = searchParams.get('flash_sale') || '';
   const gia_tu = searchParams.get('gia_tu') || '';
@@ -72,7 +75,7 @@ export default function HomePage() {
       api.get('/articles').catch(() => ({ data: { data: [] } })),
     ]).then(([catRes, brRes, cpRes, artRes]) => {
       const cats = catRes.data?.data || [];
-      // Show top-level categories below root "NHỰA STORE"
+      setAllCategories(cats);
       const root = cats.find((c) => !c.ma_danh_muc_cha);
       const primaryCats = root ? cats.filter((c) => c.ma_danh_muc_cha === root.ma_danh_muc) : cats;
       setCategories(primaryCats.length ? primaryCats : cats);
@@ -92,6 +95,7 @@ export default function HomePage() {
     if (danh_muc) params.danh_muc = danh_muc;
     if (thuong_hieu) params.thuong_hieu = thuong_hieu;
     if (grade) params.grade = grade;
+    if (ti_le) params.ti_le = ti_le;
     if (trang_thai) params.trang_thai = trang_thai;
     if (flash_sale === 'true') params.flash_sale = 'true';
     if (gia_tu) params.gia_tu = gia_tu;
@@ -102,9 +106,8 @@ export default function HomePage() {
       .then((res) => {
         if (!active) return;
         const rawItems = res.data?.data?.items || [];
-        const finalItems = flash_sale === 'true' ? rawItems.filter((p) => p.dang_flash_sale) : rawItems;
-        setProducts(finalItems);
-        setPagination(res.data?.data?.pagination || { page: 1, limit: 12, total: finalItems.length });
+        setProducts(rawItems);
+        setPagination(res.data?.data?.pagination || { page: 1, limit: 12, total: rawItems.length });
       })
       .catch(() => {
         if (!active) return;
@@ -119,7 +122,7 @@ export default function HomePage() {
     return () => {
       active = false;
     };
-  }, [q, danh_muc, thuong_hieu, grade, trang_thai, flash_sale, gia_tu, gia_den, sort, page]);
+  }, [q, danh_muc, thuong_hieu, grade, ti_le, trang_thai, flash_sale, gia_tu, gia_den, sort, page]);
 
   const handleQuickBuy = (product) => {
     setBuyNowItem({ ...product, so_luong: 1 });
@@ -131,8 +134,14 @@ export default function HomePage() {
   };
 
   const spotlight = products[0];
+  const spotlightPrice = spotlight ? getEffectivePrice(spotlight) : 0;
+  const spotlightOutOfStock = spotlight
+    ? spotlight.la_pre_order || spotlight.trang_thai_hang === 'PRE_ORDER'
+      ? Number(spotlight.so_slot_pre_order || 0) <= 0
+      : spotlight.trang_thai_hang === 'HET_HANG' || Number(spotlight.so_luong_kha_dung || 0) <= 0
+    : false;
   const totalPages = Math.max(1, Math.ceil((pagination.total || 0) / (pagination.limit || 12)));
-  const hasFilters = Boolean(q || danh_muc || thuong_hieu || grade || trang_thai || gia_tu || gia_den);
+  const hasFilters = Boolean(q || danh_muc || thuong_hieu || grade || ti_le || trang_thai || flash_sale || gia_tu || gia_den);
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
@@ -154,9 +163,9 @@ export default function HomePage() {
                 {spotlight && (
                   <div className="mt-3 flex items-baseline gap-2.5">
                     <span className="font-mono text-2xl font-black text-red-600">
-                      {formatVnd(spotlight.dang_flash_sale ? spotlight.gia_flash_sale : spotlight.gia_khuyen_mai)}
+                      {formatVnd(spotlightPrice)}
                     </span>
-                    {Number(spotlight.gia_khuyen_mai) < Number(spotlight.gia_niem_yet) && (
+                    {spotlightPrice < Number(spotlight.gia_niem_yet) && (
                       <span className="font-mono text-xs text-neutral-400 line-through">
                         {formatVnd(spotlight.gia_niem_yet)}
                       </span>
@@ -168,10 +177,19 @@ export default function HomePage() {
                     <>
                       <button
                         type="button"
+                        disabled={spotlightOutOfStock}
                         onClick={() => handleQuickBuy(spotlight)}
-                        className="rounded-md bg-brand-navy px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-orange"
+                        className={`rounded-md px-4 py-2 text-xs font-bold transition ${
+                          spotlightOutOfStock
+                            ? 'cursor-not-allowed bg-neutral-200 text-neutral-500'
+                            : 'bg-brand-navy text-white hover:bg-brand-orange'
+                        }`}
                       >
-                        {spotlight.la_pre_order ? 'Đặt cọc ngay' : 'Mua ngay'}
+                        {spotlightOutOfStock
+                          ? 'Tạm hết hàng'
+                          : spotlight.la_pre_order
+                            ? 'Đặt cọc ngay'
+                            : 'Mua ngay'}
                       </button>
                       <Link
                         to={`/san-pham/${spotlight.duong_dan_slug}`}
@@ -199,6 +217,7 @@ export default function HomePage() {
                   <img
                     src={resolveAssetUrl(spotlight?.anh_chinh || '/logo-nhua-store.jpg')}
                     alt={spotlight?.ten_san_pham || 'Nhựa Store'}
+                    onError={handleImgError}
                     className="h-full w-full object-contain"
                   />
                 </Link>
@@ -280,21 +299,58 @@ export default function HomePage() {
                 >
                   Tất cả sản phẩm
                 </button>
-                {categories.map((c) => (
-                  <button
-                    key={c.ma_danh_muc}
-                    type="button"
-                    onClick={() => updateParam({ danh_muc: c.duong_dan_slug })}
-                    className={`rounded px-2.5 py-1.5 text-left text-xs transition ${
-                      danh_muc === c.duong_dan_slug
-                        ? 'bg-brand-navy font-bold text-white'
-                        : 'text-neutral-700 hover:bg-neutral-100'
-                    }`}
-                  >
-                    {c.ten_danh_muc}
-                  </button>
-                ))}
+                {categories.map((c) => {
+                  const children = allCategories.filter((ch) => ch.ma_danh_muc_cha === c.ma_danh_muc);
+                  const isParentOrChildActive =
+                    danh_muc === c.duong_dan_slug || children.some((ch) => ch.duong_dan_slug === danh_muc);
+                  return (
+                    <div key={c.ma_danh_muc} className="space-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => updateParam({ danh_muc: c.duong_dan_slug })}
+                        className={`w-full rounded px-2.5 py-1.5 text-left text-xs transition ${
+                          danh_muc === c.duong_dan_slug
+                            ? 'bg-brand-navy font-bold text-white'
+                            : 'font-semibold text-neutral-700 hover:bg-neutral-100'
+                        }`}
+                      >
+                        {c.ten_danh_muc}
+                      </button>
+                      {children.length > 0 && isParentOrChildActive && (
+                        <div className="ml-3 space-y-0.5 border-l border-neutral-200 pl-2">
+                          {children.map((ch) => (
+                            <button
+                              key={ch.ma_danh_muc}
+                              type="button"
+                              onClick={() => updateParam({ danh_muc: ch.duong_dan_slug })}
+                              className={`block w-full rounded px-2 py-1 text-left text-[11px] transition ${
+                                danh_muc === ch.duong_dan_slug
+                                  ? 'bg-brand-orangeSoft font-bold text-brand-orange'
+                                  : 'text-neutral-600 hover:bg-neutral-100'
+                              }`}
+                            >
+                              {ch.ten_danh_muc}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
+            </div>
+
+            {/* Flash Sale Filter */}
+            <div className="mt-4 border-t border-neutral-200 pt-3.5">
+              <label className="flex cursor-pointer items-center justify-between rounded border border-red-200 bg-red-50/70 px-2.5 py-2 text-xs font-bold text-red-700">
+                <span>⚡ Chỉ hiện Flash Sale</span>
+                <input
+                  type="checkbox"
+                  checked={flash_sale === 'true'}
+                  onChange={(e) => updateParam({ flash_sale: e.target.checked ? 'true' : '' })}
+                  className="accent-red-600"
+                />
+              </label>
             </div>
 
             {/* Trạng thái hàng */}
@@ -363,6 +419,27 @@ export default function HomePage() {
                     }`}
                   >
                     {g}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Tỉ lệ (Scale) */}
+            <div className="mt-4 border-t border-neutral-200 pt-3.5">
+              <div className="text-xs font-bold text-brand-navy">Tỉ lệ (Scale)</div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {QUICK_SCALES.map((sc) => (
+                  <button
+                    key={sc}
+                    type="button"
+                    onClick={() => updateParam({ ti_le: ti_le === sc ? '' : sc })}
+                    className={`rounded border px-2 py-1 font-mono text-[11px] font-semibold transition ${
+                      ti_le === sc
+                        ? 'border-brand-navy bg-brand-navy text-white'
+                        : 'border-neutral-300 text-neutral-700 hover:border-brand-navy'
+                    }`}
+                  >
+                    {sc}
                   </button>
                 ))}
               </div>
@@ -453,6 +530,7 @@ export default function HomePage() {
                   className="rounded border border-neutral-300 bg-white px-2.5 py-1.5 text-xs font-medium text-neutral-700 focus:border-brand-navy focus:outline-none"
                 >
                   <option value="newest">Sắp xếp: Mới nhất</option>
+                  <option value="bestseller">Sắp xếp: Bán chạy nhất</option>
                   <option value="price_asc">Giá: Thấp đến Cao</option>
                   <option value="price_desc">Giá: Cao đến Thấp</option>
                 </select>
@@ -543,7 +621,7 @@ export default function HomePage() {
                       const isOut = isPre
                         ? Number(p.so_slot_pre_order || 0) <= 0
                         : p.trang_thai_hang === 'HET_HANG' || Number(p.so_luong_kha_dung || 0) <= 0;
-                      const price = p.dang_flash_sale ? p.gia_flash_sale : p.gia_khuyen_mai;
+                      const price = getEffectivePrice(p);
                       const wished = wishlistIds.includes(p.ma_san_pham);
                       const compared = compareIds.includes(p.ma_san_pham);
                       return (
@@ -560,6 +638,7 @@ export default function HomePage() {
                               <img
                                 src={resolveAssetUrl(p.anh_chinh)}
                                 alt={p.ten_san_pham}
+                                onError={handleImgError}
                                 className="h-10 w-10 shrink-0 rounded border border-neutral-200 bg-white object-contain p-0.5"
                               />
                               <div>

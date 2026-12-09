@@ -22,7 +22,7 @@ export default function WishlistPage() {
 
   const filtered = wishlistItems.filter((p) => {
     const isPre = Boolean(p.la_pre_order || p.trang_thai_hang === 'PRE_ORDER');
-    if (filter === 'CO_SAN') return !isPre && Number(p.so_luong_kha_dung || 0) > 0;
+    if (filter === 'CO_SAN') return !isPre && p.trang_thai_hang !== 'HET_HANG' && Number(p.so_luong_kha_dung || 0) > 0;
     if (filter === 'PRE_ORDER') return isPre;
     return true;
   });

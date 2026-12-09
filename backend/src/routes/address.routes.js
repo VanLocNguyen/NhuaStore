@@ -97,9 +97,16 @@ router.put('/:id', async (req, res, next) => {
     } = req.body;
 
     const updated = await db.withTransaction(async (client) => {
+      const checkRes = await client.query(
+        `SELECT ma_dia_chi FROM dia_chi_giao_hang
+         WHERE ma_dia_chi = $1 AND ma_nguoi_dung = $2 AND da_xoa = false FOR UPDATE`,
+        [req.params.id, req.user.ma_nguoi_dung]
+      );
+      if (checkRes.rows.length === 0) return null;
+
       if (la_dia_chi_mac_dinh === true) {
         await client.query(
-          `UPDATE dia_chi_giao_hang SET la_dia_chi_mac_dinh = false WHERE ma_nguoi_dung = $1`,
+          `UPDATE dia_chi_giao_hang SET la_dia_chi_mac_dinh = false WHERE ma_nguoi_dung = $1 AND da_xoa = false`,
           [req.user.ma_nguoi_dung]
         );
       }
@@ -118,11 +125,11 @@ router.put('/:id', async (req, res, next) => {
          WHERE ma_dia_chi = $10 AND ma_nguoi_dung = $11 AND da_xoa = false
          RETURNING *`,
         [
-          ten_nguoi_nhan || null,
-          sdt_nguoi_nhan || null,
-          dia_chi_chi_tiet || null,
-          phuong_xa || null,
-          tinh_thanh_pho || null,
+          ten_nguoi_nhan ? String(ten_nguoi_nhan).trim() : null,
+          sdt_nguoi_nhan ? String(sdt_nguoi_nhan).trim() : null,
+          dia_chi_chi_tiet ? String(dia_chi_chi_tiet).trim() : null,
+          phuong_xa ? String(phuong_xa).trim() : null,
+          tinh_thanh_pho ? String(tinh_thanh_pho).trim() : null,
           ma_tinh_ghn ?? null,
           ma_quan_ghn ?? null,
           ma_phuong_ghn ?? null,
@@ -141,16 +148,40 @@ router.put('/:id', async (req, res, next) => {
   }
 });
 
-// Xóa mềm địa chỉ (da_xoa = true)
+// Xóa mềm địa chỉ (da_xoa = true) và tự động đẩy 1 địa chỉ khác lên mặc định nếu cần
 router.delete('/:id', async (req, res, next) => {
   try {
-    const { rowCount } = await db.query(
-      `UPDATE dia_chi_giao_hang
-       SET da_xoa = true, thoi_gian_xoa = NOW(), la_dia_chi_mac_dinh = false
-       WHERE ma_dia_chi = $1 AND ma_nguoi_dung = $2 AND da_xoa = false`,
-      [req.params.id, req.user.ma_nguoi_dung]
-    );
-    if (rowCount === 0) return sendError(res, 'Không tìm thấy địa chỉ để xóa.', 404);
+    const deleted = await db.withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `UPDATE dia_chi_giao_hang
+         SET da_xoa = true, thoi_gian_xoa = NOW(), la_dia_chi_mac_dinh = false
+         WHERE ma_dia_chi = $1 AND ma_nguoi_dung = $2 AND da_xoa = false
+         RETURNING ma_dia_chi`,
+        [req.params.id, req.user.ma_nguoi_dung]
+      );
+      if (rows.length === 0) return false;
+
+      const defaultCheck = await client.query(
+        `SELECT ma_dia_chi FROM dia_chi_giao_hang
+         WHERE ma_nguoi_dung = $1 AND da_xoa = false AND la_dia_chi_mac_dinh = true
+         LIMIT 1`,
+        [req.user.ma_nguoi_dung]
+      );
+      if (defaultCheck.rows.length === 0) {
+        await client.query(
+          `UPDATE dia_chi_giao_hang
+           SET la_dia_chi_mac_dinh = true
+           WHERE ma_dia_chi = (
+             SELECT ma_dia_chi FROM dia_chi_giao_hang
+             WHERE ma_nguoi_dung = $1 AND da_xoa = false
+             ORDER BY ma_dia_chi ASC LIMIT 1
+           )`,
+          [req.user.ma_nguoi_dung]
+        );
+      }
+      return true;
+    });
+    if (!deleted) return sendError(res, 'Không tìm thấy địa chỉ để xóa.', 404);
     return sendSuccess(res, null, 'Đã xóa địa chỉ khỏi sổ địa chỉ.');
   } catch (err) {
     return next(err);

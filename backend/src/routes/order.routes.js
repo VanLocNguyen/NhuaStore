@@ -8,10 +8,10 @@ const {
   RULES,
 } = require('../config/constants');
 const { requireAuth } = require('../middlewares/auth.middleware');
-const { uploadReturnMedia } = require('../middlewares/upload.middleware');
+const { uploadReturnMedia, cleanupUploadedFiles } = require('../middlewares/upload.middleware');
 const { verifyUserOtp } = require('./auth.routes');
 const { createPayment, refundPayment } = require('../services/momo.service');
-const { calculateShippingFee } = require('../services/shipping.service');
+const { calculateShippingFee, DEFAULT_SHIPPING_FEE_VND } = require('../services/shipping.service');
 const { sendSuccess, sendError } = require('../utils/response');
 
 const router = express.Router();
@@ -131,6 +131,11 @@ router.get('/returns/me', async (req, res, next) => {
 router.post('/shipping-fee', async (req, res, next) => {
   try {
     const { ma_dia_chi, don_vi_van_chuyen = 'GHN', tong_tien_hang = 0, tong_so_luong = 1 } = req.body;
+    const carrier = String(don_vi_van_chuyen || 'GHN').toUpperCase();
+    if (!['GHN', 'GHTK'].includes(carrier)) {
+      return sendError(res, 'Đơn vị vận chuyển chỉ hỗ trợ GHN hoặc GHTK.', 400);
+    }
+
     const { rows } = await db.query(
       `SELECT * FROM dia_chi_giao_hang WHERE ma_dia_chi = $1 AND ma_nguoi_dung = $2 AND da_xoa = false`,
       [ma_dia_chi, req.user.ma_nguoi_dung]
@@ -139,13 +144,13 @@ router.post('/shipping-fee', async (req, res, next) => {
 
     const addr = rows[0];
     const result = await calculateShippingFee({
-      carrier: don_vi_van_chuyen,
+      carrier,
       toDistrictId: addr.ma_quan_ghn,
       toWardCode: addr.ma_phuong_ghn,
       province: addr.tinh_thanh_pho,
       ward: addr.phuong_xa,
-      weightGram: Math.max(500, Number(tong_so_luong) * 500),
-      insuranceValue: Number(tong_tien_hang),
+      weightGram: Math.max(500, Number(tong_so_luong || 1) * 500),
+      insuranceValue: Number(tong_tien_hang || 0),
     });
 
     return sendSuccess(res, result, 'Tính phí vận chuyển thành công.');
@@ -159,6 +164,7 @@ router.post('/shipping-fee', async (req, res, next) => {
  * - Hỗ trợ độc lập: mode = 'CART' hoặc 'BUY_NOW' (không ảnh hưởng giỏ hàng)
  * - Tự động tách đơn IN_STOCK và đơn PRE_ORDER
  * - Khóa dòng SELECT ... FOR UPDATE, trừ tồn khả dụng / slot cọc, lưu snapshot giá & địa chỉ
+ * - Tính phí vận chuyển phía máy chủ (không tin phí từ client)
  * - Rule COD > 3.000.000đ bắt buộc xác thực OTP
  * - Thanh toán MoMo API v2 trả về payUrl
  */
@@ -171,38 +177,65 @@ router.post('/checkout', async (req, res, next) => {
       don_vi_van_chuyen = 'GHN',
       phuong_thuc_thanh_toan = 'COD',
       ma_code_voucher,
-      phi_van_chuyen = 30000,
       ghi_chu_don_hang = '',
       otp_code,
     } = req.body;
 
+    const carrier = String(don_vi_van_chuyen || 'GHN').toUpperCase();
     if (!ma_dia_chi_giao) {
       return sendError(res, 'Vui lòng chọn địa chỉ giao hàng.', 400);
+    }
+    if (!['GHN', 'GHTK'].includes(carrier)) {
+      return sendError(res, 'Đơn vị vận chuyển chỉ hỗ trợ GHN hoặc GHTK.', 400);
     }
     if (!['COD', 'MOMO'].includes(phuong_thuc_thanh_toan)) {
       return sendError(res, 'Phương thức thanh toán chỉ hỗ trợ COD hoặc MOMO.', 400);
     }
 
-    const txResult = await db.withTransaction(async (client) => {
-      // 1. Lấy & kiểm tra sổ địa chỉ giao hàng
-      const addrRes = await client.query(
-        `SELECT * FROM dia_chi_giao_hang WHERE ma_dia_chi = $1 AND ma_nguoi_dung = $2 AND da_xoa = false`,
-        [ma_dia_chi_giao, req.user.ma_nguoi_dung]
-      );
-      if (addrRes.rows.length === 0) {
-        return { ok: false, status: 404, message: 'Địa chỉ giao hàng không tồn tại.' };
-      }
-      const address = addrRes.rows[0];
+    // Lấy địa chỉ trước để tính phí ship server-side (tránh giữ DB lock khi gọi HTTP ngoài)
+    const addrLookup = await db.query(
+      `SELECT * FROM dia_chi_giao_hang WHERE ma_dia_chi = $1 AND ma_nguoi_dung = $2 AND da_xoa = false`,
+      [ma_dia_chi_giao, req.user.ma_nguoi_dung]
+    );
+    if (addrLookup.rows.length === 0) {
+      return sendError(res, 'Địa chỉ giao hàng không tồn tại.', 404);
+    }
+    const address = addrLookup.rows[0];
 
-      // 2. Xác định danh sách sản phẩm cần đặt (CART hoặc BUY_NOW độc lập)
+    let serverShippingFee = DEFAULT_SHIPPING_FEE_VND;
+    try {
+      const feeRes = await calculateShippingFee({
+        carrier,
+        toDistrictId: address.ma_quan_ghn,
+        toWardCode: address.ma_phuong_ghn,
+        province: address.tinh_thanh_pho,
+        ward: address.phuong_xa,
+        weightGram: 800,
+        insuranceValue: 0,
+      });
+      serverShippingFee = Math.max(0, Math.round(Number(feeRes.fee) || DEFAULT_SHIPPING_FEE_VND));
+    } catch {
+      serverShippingFee = DEFAULT_SHIPPING_FEE_VND;
+    }
+
+    const txResult = await db.withTransaction(async (client) => {
+      // 1. Xác định danh sách sản phẩm cần đặt (CART hoặc BUY_NOW độc lập) & gộp trùng mã sản phẩm
       let requestedItems = [];
       if (mode === 'BUY_NOW') {
         if (!Array.isArray(buyNowItems) || buyNowItems.length === 0) {
           return { ok: false, status: 400, message: 'Thiếu sản phẩm cho chế độ Mua ngay.' };
         }
-        requestedItems = buyNowItems.map((it) => ({
-          ma_san_pham: it.ma_san_pham,
-          so_luong: Number(it.so_luong || 1),
+        const mergedMap = new Map();
+        for (const it of buyNowItems) {
+          const qty = Number(it?.so_luong ?? 1);
+          if (!it?.ma_san_pham || !Number.isInteger(qty) || qty <= 0) {
+            return { ok: false, status: 400, message: 'Sản phẩm hoặc số lượng mua ngay không hợp lệ.' };
+          }
+          mergedMap.set(it.ma_san_pham, (mergedMap.get(it.ma_san_pham) || 0) + qty);
+        }
+        requestedItems = Array.from(mergedMap.entries()).map(([ma_san_pham, so_luong]) => ({
+          ma_san_pham,
+          so_luong,
         }));
       } else {
         const cartRes = await client.query(
@@ -222,8 +255,8 @@ router.post('/checkout', async (req, res, next) => {
       const preOrderLines = [];
 
       for (const reqItem of requestedItems) {
-        if (reqItem.so_luong <= 0) {
-          return { ok: false, status: 400, message: 'Số lượng sản phẩm phải lớn hơn 0.' };
+        if (!Number.isInteger(Number(reqItem.so_luong)) || Number(reqItem.so_luong) <= 0) {
+          return { ok: false, status: 400, message: 'Số lượng sản phẩm phải là số nguyên lớn hơn 0.' };
         }
 
         const spRes = await client.query(
@@ -235,13 +268,14 @@ router.post('/checkout', async (req, res, next) => {
         }
 
         const sp = spRes.rows[0];
-        const { unitPrice, isFlashSale } = getEffectiveUnitPrice(sp, reqItem.so_luong);
+        const qty = Number(reqItem.so_luong);
+        const { unitPrice, isFlashSale } = getEffectiveUnitPrice(sp, qty);
         const line = {
           sp,
-          so_luong: reqItem.so_luong,
+          so_luong: qty,
           unitPrice,
           isFlashSale,
-          thanh_tien: unitPrice * reqItem.so_luong,
+          thanh_tien: unitPrice * qty,
         };
 
         if (sp.la_pre_order || sp.trang_thai_hang === 'PRE_ORDER') {
@@ -252,7 +286,7 @@ router.post('/checkout', async (req, res, next) => {
               message: `Sản phẩm Pre-order "${sp.ten_san_pham}" bắt buộc đặt cọc trực tuyến qua MoMo.`,
             };
           }
-          if (Number(sp.so_slot_pre_order) < reqItem.so_luong) {
+          if (Number(sp.so_slot_pre_order) < qty) {
             return {
               ok: false,
               status: 409,
@@ -261,7 +295,7 @@ router.post('/checkout', async (req, res, next) => {
           }
           preOrderLines.push(line);
         } else {
-          if (Number(sp.so_luong_kha_dung) < reqItem.so_luong) {
+          if (Number(sp.so_luong_kha_dung) < qty) {
             return {
               ok: false,
               status: 409,
@@ -272,12 +306,12 @@ router.post('/checkout', async (req, res, next) => {
         }
       }
 
-      // 3. Khóa & kiểm tra mã giảm giá (nếu có)
+      // 2. Khóa & kiểm tra mã giảm giá (nếu có)
       let voucher = null;
-      if (ma_code_voucher) {
+      if (ma_code_voucher && String(ma_code_voucher).trim()) {
         const vcRes = await client.query(
           `SELECT * FROM ma_giam_gia WHERE UPPER(ma_code) = UPPER($1) AND da_xoa = false FOR UPDATE`,
-          [ma_code_voucher.trim()]
+          [String(ma_code_voucher).trim()]
         );
         if (vcRes.rows.length === 0) {
           return { ok: false, status: 404, message: 'Mã giảm giá không tồn tại.' };
@@ -297,7 +331,7 @@ router.post('/checkout', async (req, res, next) => {
         }
       }
 
-      // 4. Tính tổng tiền COD để kiểm tra rule OTP > 3.000.000 VNĐ (2.5.3)
+      // 3. Tách nhóm & tính tổng tiền
       const groups = [];
       if (inStockLines.length > 0) groups.push({ type: ORDER_TYPE.IN_STOCK, lines: inStockLines });
       if (preOrderLines.length > 0) groups.push({ type: ORDER_TYPE.PRE_ORDER, lines: preOrderLines });
@@ -305,7 +339,7 @@ router.post('/checkout', async (req, res, next) => {
       let voucherUsed = false;
       const preparedGroups = groups.map((g) => {
         const subtotal = g.lines.reduce((s, l) => s + l.thanh_tien, 0);
-        const shipFee = Number(phi_van_chuyen || 0);
+        const shipFee = serverShippingFee;
         let discount = 0;
         let appliedVoucherId = null;
 
@@ -316,7 +350,7 @@ router.post('/checkout', async (req, res, next) => {
         }
 
         const totalPayable = Math.max(0, subtotal + shipFee - discount);
-        const depositRequired =
+        const rawDeposit =
           g.type === ORDER_TYPE.PRE_ORDER
             ? g.lines.reduce((s, l) => {
                 const perUnitDeposit =
@@ -326,6 +360,7 @@ router.post('/checkout', async (req, res, next) => {
                 return s + perUnitDeposit * l.so_luong;
               }, 0)
             : 0;
+        const depositRequired = Math.min(totalPayable, rawDeposit);
 
         return {
           ...g,
@@ -369,7 +404,7 @@ router.post('/checkout', async (req, res, next) => {
         if (!otpCheck.ok) return otpCheck;
       }
 
-      // 5. Tạo các đơn hàng đã tách, trừ tồn khả dụng / slot cọc & trừ lượt voucher
+      // 4. Tạo các đơn hàng đã tách, trừ tồn khả dụng / slot cọc & trừ lượt voucher
       const createdOrders = [];
       for (const grp of preparedGroups) {
         const orderId = uuidv4();
@@ -430,7 +465,7 @@ router.post('/checkout', async (req, res, next) => {
             phuong_thuc_thanh_toan,
             PAYMENT_STATUS.UNPAID,
             initialStatus,
-            don_vi_van_chuyen,
+            carrier,
             payDeadline,
             JSON.stringify(initHistory),
             ghi_chu_don_hang || null,
@@ -447,13 +482,17 @@ router.post('/checkout', async (req, res, next) => {
 
           if (grp.type === ORDER_TYPE.PRE_ORDER) {
             await client.query(
-              `UPDATE san_pham SET so_slot_pre_order = so_slot_pre_order - $1 WHERE ma_san_pham = $2`,
-              [line.so_luong, line.sp.ma_san_pham]
+              `UPDATE san_pham
+               SET so_slot_pre_order = so_slot_pre_order - $1,
+                   flash_sale_so_luong = CASE WHEN $2 THEN GREATEST(0, flash_sale_so_luong - $1) ELSE flash_sale_so_luong END
+               WHERE ma_san_pham = $3`,
+              [line.so_luong, line.isFlashSale, line.sp.ma_san_pham]
             );
           } else {
             await client.query(
               `UPDATE san_pham
                SET so_luong_kha_dung = so_luong_kha_dung - $1,
+                   trang_thai_hang = CASE WHEN (so_luong_kha_dung - $1) <= 0 THEN 'HET_HANG' ELSE trang_thai_hang END,
                    flash_sale_so_luong = CASE WHEN $2 THEN GREATEST(0, flash_sale_so_luong - $1) ELSE flash_sale_so_luong END
                WHERE ma_san_pham = $3`,
               [line.so_luong, line.isFlashSale, line.sp.ma_san_pham]
@@ -486,31 +525,41 @@ router.post('/checkout', async (req, res, next) => {
       return sendError(res, txResult.message, txResult.status, txResult.data || null);
     }
 
-    // 6. Nếu chọn thanh toán MoMo, khởi tạo link thanh toán MoMo API v2
+    // 5. Nếu chọn thanh toán MoMo, khởi tạo link thanh toán MoMo API v2 (bắt lỗi an toàn để khách có thể retry)
     const momoPayments = [];
     if (phuong_thuc_thanh_toan === 'MOMO') {
       for (const ord of txResult.orders) {
-        const payRes = await createPayment({
-          orderId: ord.ma_hien_thi,
-          requestId: `${ord.ma_hien_thi}-${Date.now()}`,
-          amount: Math.round(Number(ord.momo_amount_due)),
-          orderInfo:
-            ord.loai_don_hang === ORDER_TYPE.PRE_ORDER
-              ? `Đặt cọc Pre-order Nhựa Store #${ord.ma_hien_thi}`
-              : `Thanh toán đơn hàng Nhựa Store #${ord.ma_hien_thi}`,
-          extraData: {
+        try {
+          const payRes = await createPayment({
+            orderId: ord.ma_hien_thi,
+            requestId: `${ord.ma_hien_thi}-${Date.now()}`,
+            amount: Math.round(Number(ord.momo_amount_due)),
+            orderInfo:
+              ord.loai_don_hang === ORDER_TYPE.PRE_ORDER
+                ? `Đặt cọc Pre-order Nhựa Store #${ord.ma_hien_thi}`
+                : `Thanh toán đơn hàng Nhựa Store #${ord.ma_hien_thi}`,
+            extraData: {
+              ma_don_hang: ord.ma_don_hang,
+              type: ord.loai_don_hang === ORDER_TYPE.PRE_ORDER ? 'PREORDER_DEPOSIT' : 'FULL_PAYMENT',
+            },
+          });
+          momoPayments.push({
             ma_don_hang: ord.ma_don_hang,
-            type: ord.loai_don_hang === ORDER_TYPE.PRE_ORDER ? 'PREORDER_DEPOSIT' : 'FULL_PAYMENT',
-          },
-        });
-        momoPayments.push({
-          ma_don_hang: ord.ma_don_hang,
-          ma_hien_thi: ord.ma_hien_thi,
-          payUrl: payRes.payUrl,
-          qrCodeUrl: payRes.qrCodeUrl,
-          resultCode: payRes.resultCode,
-          message: payRes.message,
-        });
+            ma_hien_thi: ord.ma_hien_thi,
+            payUrl: payRes.payUrl,
+            qrCodeUrl: payRes.qrCodeUrl,
+            resultCode: payRes.resultCode,
+            message: payRes.message,
+          });
+        } catch (momoErr) {
+          momoPayments.push({
+            ma_don_hang: ord.ma_don_hang,
+            ma_hien_thi: ord.ma_hien_thi,
+            payUrl: null,
+            resultCode: -1,
+            message: momoErr.message || 'Không thể khởi tạo cổng MoMo, bạn có thể thanh toán lại trong Đơn hàng của tôi.',
+          });
+        }
       }
     }
 
@@ -520,6 +569,69 @@ router.post('/checkout', async (req, res, next) => {
       'Tạo đơn hàng thành công.',
       201
     );
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * POST /api/orders/:id/retry-payment — Tạo lại link MoMo cho đơn đang ở CHO_THANH_TOAN (chưa quá hạn 20 phút)
+ */
+router.post('/:id/retry-payment', async (req, res, next) => {
+  try {
+    const { rows } = await db.query(
+      `SELECT * FROM don_hang WHERE ma_don_hang = $1 AND ma_nguoi_dung = $2`,
+      [req.params.id, req.user.ma_nguoi_dung]
+    );
+    if (rows.length === 0) return sendError(res, 'Không tìm thấy đơn hàng.', 404);
+
+    const order = rows[0];
+    if (order.phuong_thuc_thanh_toan !== 'MOMO' || order.trang_thai_don_hang !== ORDER_STATUS.PENDING_PAYMENT) {
+      return sendError(res, 'Đơn hàng không ở trạng thái chờ thanh toán MoMo.', 400);
+    }
+    if (order.han_thanh_toan && new Date(order.han_thanh_toan) < new Date()) {
+      return sendError(res, 'Đơn hàng đã quá hạn thanh toán 20 phút.', 400);
+    }
+
+    let amountDue = Number(order.tong_thanh_toan || 0);
+    if (order.loai_don_hang === ORDER_TYPE.PRE_ORDER) {
+      const { rows: lines } = await db.query(
+        `SELECT ctdh.so_luong, ctdh.don_gia_snapshot, sp.tien_coc_pre_order, sp.ty_le_coc_pre_order
+         FROM chi_tiet_don_hang ctdh
+         JOIN san_pham sp ON sp.ma_san_pham = ctdh.ma_san_pham
+         WHERE ctdh.ma_don_hang = $1`,
+        [order.ma_don_hang]
+      );
+      const rawDeposit = lines.reduce((sum, l) => {
+        const perUnit =
+          Number(l.tien_coc_pre_order || 0) > 0
+            ? Number(l.tien_coc_pre_order)
+            : Math.round((Number(l.don_gia_snapshot) * Number(l.ty_le_coc_pre_order || 30)) / 100);
+        return sum + perUnit * Number(l.so_luong);
+      }, 0);
+      amountDue = Math.min(amountDue, rawDeposit);
+    }
+
+    const suffix = Date.now();
+    const payRes = await createPayment({
+      orderId: `${order.ma_hien_thi}-RETRY-${suffix}`,
+      requestId: `${order.ma_hien_thi}-RETRY-${suffix}`,
+      amount: Math.round(amountDue),
+      orderInfo:
+        order.loai_don_hang === ORDER_TYPE.PRE_ORDER
+          ? `Đặt cọc Pre-order Nhựa Store #${order.ma_hien_thi}`
+          : `Thanh toán đơn hàng Nhựa Store #${order.ma_hien_thi}`,
+      extraData: {
+        ma_don_hang: order.ma_don_hang,
+        type: order.loai_don_hang === ORDER_TYPE.PRE_ORDER ? 'PREORDER_DEPOSIT' : 'FULL_PAYMENT',
+      },
+    });
+
+    if (!payRes?.payUrl) {
+      return sendError(res, payRes?.message || 'Không thể khởi tạo link thanh toán MoMo.', 502);
+    }
+
+    return sendSuccess(res, { payUrl: payRes.payUrl, amount: Math.round(amountDue) }, 'Tạo lại link thanh toán MoMo thành công.');
   } catch (err) {
     return next(err);
   }
@@ -545,13 +657,18 @@ router.post('/:id/settle', async (req, res, next) => {
     }
 
     const settleAmount = Math.round(Number(order.tien_con_lai_phai_tra || 0));
+    const ts = Date.now();
     const payRes = await createPayment({
-      orderId: `${order.ma_hien_thi}-SETTLE`,
-      requestId: `${order.ma_hien_thi}-SETTLE-${Date.now()}`,
+      orderId: `${order.ma_hien_thi}-SETTLE-${ts}`,
+      requestId: `${order.ma_hien_thi}-SETTLE-${ts}`,
       amount: settleAmount,
       orderInfo: `Tất toán phần còn lại Pre-order #${order.ma_hien_thi}`,
       extraData: { ma_don_hang: order.ma_don_hang, type: 'PREORDER_SETTLE' },
     });
+
+    if (!payRes?.payUrl) {
+      return sendError(res, payRes?.message || 'Không thể khởi tạo link tất toán MoMo.', 502);
+    }
 
     return sendSuccess(res, { payUrl: payRes.payUrl, amount: settleAmount }, 'Khởi tạo link tất toán MoMo thành công.');
   } catch (err) {
@@ -564,7 +681,7 @@ router.post('/:id/settle', async (req, res, next) => {
  */
 router.post('/:id/cancel', async (req, res, next) => {
   try {
-    const lyDo = req.body.ly_do || 'Khách hàng chủ động hủy đơn';
+    const lyDo = String(req.body.ly_do || 'Khách hàng chủ động hủy đơn').trim();
 
     const txResult = await db.withTransaction(async (client) => {
       const { rows } = await client.query(
@@ -597,7 +714,10 @@ router.post('/:id/cancel', async (req, res, next) => {
           );
         } else {
           await client.query(
-            `UPDATE san_pham SET so_luong_kha_dung = so_luong_kha_dung + $1 WHERE ma_san_pham = $2`,
+            `UPDATE san_pham
+             SET so_luong_kha_dung = so_luong_kha_dung + $1,
+                 trang_thai_hang = CASE WHEN trang_thai_hang = 'HET_HANG' THEN 'CO_SAN' ELSE trang_thai_hang END
+             WHERE ma_san_pham = $2`,
             [item.so_luong, item.ma_san_pham]
           );
         }
@@ -623,24 +743,18 @@ router.post('/:id/cancel', async (req, res, next) => {
 
       const historyEntry = {
         status: ORDER_STATUS.CANCELLED,
-        note: `Khách hủy đơn (${lyDo})${shouldRefundMoMo ? ' — Đã tạo lệnh hoàn tiền MoMo' : ''}`,
+        note: `Khách hủy đơn (${lyDo})`,
         at: new Date().toISOString(),
       };
 
+      // Chuyển đơn sang DA_HUY trước; chỉ đánh dấu DA_HOAN_TIEN sau khi MoMo Refund API xác nhận resultCode === 0
       await client.query(
         `UPDATE don_hang
          SET trang_thai_don_hang = $1,
-             trang_thai_thanh_toan = CASE WHEN $2 THEN $3 ELSE trang_thai_thanh_toan END,
-             lich_su_trang_thai = lich_su_trang_thai || $4::jsonb,
+             lich_su_trang_thai = lich_su_trang_thai || $2::jsonb,
              ngay_cap_nhat = NOW()
-         WHERE ma_don_hang = $5`,
-        [
-          ORDER_STATUS.CANCELLED,
-          shouldRefundMoMo,
-          PAYMENT_STATUS.REFUNDED,
-          JSON.stringify([historyEntry]),
-          order.ma_don_hang,
-        ]
+         WHERE ma_don_hang = $3`,
+        [ORDER_STATUS.CANCELLED, JSON.stringify([historyEntry]), order.ma_don_hang]
       );
 
       return { ok: true, order, shouldRefundMoMo, refundAmount };
@@ -649,20 +763,45 @@ router.post('/:id/cancel', async (req, res, next) => {
     if (!txResult.ok) return sendError(res, txResult.message, txResult.status);
 
     let refundResponse = null;
+    let refundWarning = null;
     if (txResult.shouldRefundMoMo) {
-      refundResponse = await refundPayment({
-        orderId: `${txResult.order.ma_hien_thi}-REFUND-${Date.now()}`,
-        requestId: `RF-${Date.now()}`,
-        amount: Math.round(txResult.refundAmount),
-        transId: txResult.order.ma_giao_dich_momo,
-        description: `Hoàn tiền hủy đơn ${txResult.order.ma_hien_thi}`,
-      });
+      try {
+        refundResponse = await refundPayment({
+          orderId: `${txResult.order.ma_hien_thi}-REFUND-${Date.now()}`,
+          requestId: `RF-${Date.now()}`,
+          amount: Math.round(txResult.refundAmount),
+          transId: txResult.order.ma_giao_dich_momo,
+          description: `Hoàn tiền hủy đơn ${txResult.order.ma_hien_thi}`,
+        });
+
+        if (Number(refundResponse?.resultCode) === 0) {
+          const rfEntry = {
+            status: ORDER_STATUS.CANCELLED,
+            note: `MoMo hoàn tiền tự động thành công (transId: ${refundResponse.transId || 'OK'})`,
+            at: new Date().toISOString(),
+          };
+          await db.query(
+            `UPDATE don_hang
+             SET trang_thai_thanh_toan = $1,
+                 lich_su_trang_thai = lich_su_trang_thai || $2::jsonb,
+                 ngay_cap_nhat = NOW()
+             WHERE ma_don_hang = $3`,
+            [PAYMENT_STATUS.REFUNDED, JSON.stringify([rfEntry]), txResult.order.ma_don_hang]
+          );
+        } else {
+          refundWarning = refundResponse?.message || 'Lệnh hoàn tiền MoMo cần Quản trị viên đối soát thủ công.';
+        }
+      } catch (rfErr) {
+        refundWarning = rfErr.message || 'Lỗi kết nối MoMo Refund, Quản trị viên sẽ hỗ trợ hoàn tiền thủ công.';
+      }
     }
 
     return sendSuccess(
       res,
-      { ma_don_hang: txResult.order.ma_don_hang, refundResponse },
-      'Đã hủy đơn hàng, hoàn tồn kho khả dụng và hoàn lượt mã giảm giá.'
+      { ma_don_hang: txResult.order.ma_don_hang, refundResponse, refundWarning },
+      refundWarning
+        ? `Đã hủy đơn và hoàn tồn kho. Lưu ý hoàn tiền MoMo: ${refundWarning}`
+        : 'Đã hủy đơn hàng, hoàn tồn kho khả dụng và hoàn lượt mã giảm giá.'
     );
   } catch (err) {
     return next(err);
@@ -685,17 +824,19 @@ router.post(
       const validWishes = ['DOI_KIT_MOI', 'HOAN_TIEN'];
 
       if (!validReasons.includes(ly_do_doi_tra) || !validWishes.includes(nguyen_vong)) {
+        cleanupUploadedFiles(req);
         return sendError(res, 'Lý do đổi trả hoặc nguyện vọng không hợp lệ.', 400);
       }
 
       const uploadedVideo = req.files?.video_unboxing?.[0]
         ? `/uploads/videos/${req.files.video_unboxing[0].filename}`
-        : link_video_unboxing;
+        : String(link_video_unboxing || '').trim();
       const uploadedImages = req.files?.anh_part_loi?.length
         ? req.files.anh_part_loi.map((f) => `/uploads/images/${f.filename}`).join(',')
-        : link_anh_part_loi;
+        : String(link_anh_part_loi || '').trim();
 
       if (!uploadedVideo || !uploadedImages) {
+        cleanupUploadedFiles(req);
         return sendError(res, 'Bắt buộc cung cấp ảnh chụp part lỗi và Video Unboxing liền mạch từ lúc nguyên seal.', 400);
       }
 
@@ -703,21 +844,35 @@ router.post(
         `SELECT * FROM don_hang WHERE ma_don_hang = $1 AND ma_nguoi_dung = $2`,
         [req.params.id, req.user.ma_nguoi_dung]
       );
-      if (rows.length === 0) return sendError(res, 'Không tìm thấy đơn hàng.', 404);
+      if (rows.length === 0) {
+        cleanupUploadedFiles(req);
+        return sendError(res, 'Không tìm thấy đơn hàng.', 404);
+      }
 
       const order = rows[0];
       if (order.trang_thai_don_hang !== ORDER_STATUS.COMPLETED) {
+        cleanupUploadedFiles(req);
         return sendError(res, 'Chỉ chấp nhận yêu cầu đổi trả cho đơn hàng đã HOÀN_THÀNH.', 400);
       }
 
       const completedAt = new Date(order.ngay_hoan_thanh || order.ngay_cap_nhat);
       const elapsedDays = (Date.now() - completedAt.getTime()) / (1000 * 60 * 60 * 24);
       if (elapsedDays > RULES.RETURN_MAX_DAYS) {
+        cleanupUploadedFiles(req);
         return sendError(
           res,
           `Đơn hàng đã quá thời hạn đổi trả (${RULES.RETURN_MAX_DAYS} ngày kể từ khi Hoàn thành). Hệ thống từ chối tự động.`,
           400
         );
+      }
+
+      const dupCheck = await db.query(
+        `SELECT ma_yeu_cau FROM yeu_cau_doi_tra WHERE ma_don_hang = $1 AND trang_thai_yeu_cau <> 'TU_CHOI'`,
+        [order.ma_don_hang]
+      );
+      if (dupCheck.rows.length > 0) {
+        cleanupUploadedFiles(req);
+        return sendError(res, 'Đơn hàng này đã có yêu cầu đổi trả đang xử lý hoặc đã được duyệt.', 409);
       }
 
       const { rows: created } = await db.query(
@@ -745,6 +900,7 @@ router.post(
         201
       );
     } catch (err) {
+      cleanupUploadedFiles(req);
       return next(err);
     }
   }

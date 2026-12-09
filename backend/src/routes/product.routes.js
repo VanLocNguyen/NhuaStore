@@ -5,9 +5,21 @@ const { sendSuccess, sendError } = require('../utils/response');
 
 const router = express.Router();
 
+const VN_ACCENTED = 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ';
+const VN_PLAIN = 'aaaaaaaaaaaaaaaaadeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyy';
+
+function stripVietnameseDiacritics(input = '') {
+  return String(input)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .trim();
+}
+
 /**
  * GET /api/products
- * Tra cứu, tìm kiếm từ khóa, lọc đa tiêu chí (danh mục, thương hiệu, grade, khoảng giá, trạng thái) & sắp xếp
+ * Tra cứu, tìm kiếm từ khóa (hỗ trợ tiếng Việt không dấu), lọc đa tiêu chí (danh mục, thương hiệu, grade, tỉ lệ, khoảng giá, trạng thái, flash sale) & sắp xếp (mới nhất, giá tăng/giảm, bán chạy)
  */
 router.get('/', async (req, res, next) => {
   try {
@@ -16,7 +28,9 @@ router.get('/', async (req, res, next) => {
       danh_muc,
       thuong_hieu,
       grade,
+      ti_le,
       trang_thai,
+      flash_sale,
       gia_tu,
       gia_den,
       sort = 'newest',
@@ -27,13 +41,38 @@ router.get('/', async (req, res, next) => {
     const conditions = ['sp.da_xoa = false'];
     const params = [];
 
-    if (q) {
-      params.push(`%${q.trim()}%`);
-      conditions.push(`(sp.ten_san_pham ILIKE $${params.length} OR sp.dong_san_pham ILIKE $${params.length})`);
+    if (q && String(q).trim()) {
+      const normalizedQuery = stripVietnameseDiacritics(q);
+      params.push(`%${normalizedQuery}%`);
+      const pIdx = params.length;
+      conditions.push(
+        `(translate(LOWER(sp.ten_san_pham), '${VN_ACCENTED}', '${VN_PLAIN}') LIKE $${pIdx}
+          OR translate(LOWER(COALESCE(sp.dong_san_pham, '')), '${VN_ACCENTED}', '${VN_PLAIN}') LIKE $${pIdx}
+          OR translate(LOWER(th.ten_thuong_hieu), '${VN_ACCENTED}', '${VN_PLAIN}') LIKE $${pIdx})`
+      );
     }
+    const effectivePriceSql = `(CASE
+      WHEN sp.gia_flash_sale IS NOT NULL
+       AND sp.flash_sale_bat_dau <= NOW()
+       AND sp.flash_sale_ket_thuc >= NOW()
+       AND sp.flash_sale_so_luong > 0
+      THEN sp.gia_flash_sale
+      ELSE sp.gia_khuyen_mai
+    END)`;
+
     if (danh_muc) {
       params.push(danh_muc);
-      conditions.push(`(dm.duong_dan_slug = $${params.length} OR sp.ma_danh_muc = $${params.length})`);
+      const pIdx = params.length;
+      conditions.push(
+        `sp.ma_danh_muc IN (
+          WITH RECURSIVE dm_tree AS (
+            SELECT ma_danh_muc FROM danh_muc WHERE duong_dan_slug = $${pIdx} OR ma_danh_muc = $${pIdx}
+            UNION ALL
+            SELECT c.ma_danh_muc FROM danh_muc c INNER JOIN dm_tree p ON c.ma_danh_muc_cha = p.ma_danh_muc
+          )
+          SELECT ma_danh_muc FROM dm_tree
+        )`
+      );
     }
     if (thuong_hieu) {
       params.push(thuong_hieu);
@@ -43,27 +82,40 @@ router.get('/', async (req, res, next) => {
       params.push(grade);
       conditions.push(`sp.cap_do_grade = $${params.length}`);
     }
+    if (ti_le) {
+      params.push(ti_le);
+      conditions.push(`sp.ti_le_scale = $${params.length}`);
+    }
     if (trang_thai) {
       params.push(trang_thai);
       conditions.push(`sp.trang_thai_hang = $${params.length}`);
     }
-    if (gia_tu) {
-      params.push(Number(gia_tu));
-      conditions.push(`sp.gia_khuyen_mai >= $${params.length}`);
+    if (String(flash_sale) === 'true') {
+      conditions.push(
+        `(sp.gia_flash_sale IS NOT NULL
+          AND sp.flash_sale_bat_dau <= NOW()
+          AND sp.flash_sale_ket_thuc >= NOW()
+          AND sp.flash_sale_so_luong > 0)`
+      );
     }
-    if (gia_den) {
+    if (gia_tu !== undefined && gia_tu !== '' && !Number.isNaN(Number(gia_tu))) {
+      params.push(Number(gia_tu));
+      conditions.push(`${effectivePriceSql} >= $${params.length}`);
+    }
+    if (gia_den !== undefined && gia_den !== '' && !Number.isNaN(Number(gia_den))) {
       params.push(Number(gia_den));
-      conditions.push(`sp.gia_khuyen_mai <= $${params.length}`);
+      conditions.push(`${effectivePriceSql} <= $${params.length}`);
     }
 
     const orderByMap = {
       newest: 'sp.ngay_tao DESC',
-      price_asc: 'sp.gia_khuyen_mai ASC',
-      price_desc: 'sp.gia_khuyen_mai DESC',
+      price_asc: `${effectivePriceSql} ASC`,
+      price_desc: `${effectivePriceSql} DESC`,
+      bestseller: 'so_luong_da_ban DESC, sp.ngay_tao DESC',
     };
     const orderBy = orderByMap[sort] || orderByMap.newest;
 
-    const safeLimit = Math.min(48, Math.max(1, Number(limit) || 12));
+    const safeLimit = Math.min(200, Math.max(1, Number(limit) || 12));
     const offset = (Math.max(1, Number(page) || 1) - 1) * safeLimit;
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
@@ -71,6 +123,7 @@ router.get('/', async (req, res, next) => {
       `SELECT sp.*,
               th.ten_thuong_hieu,
               dm.ten_danh_muc,
+              COALESCE(sales.so_luong_da_ban, 0)::int AS so_luong_da_ban,
               (SELECT ha.duong_dan_anh FROM hinh_anh_san_pham ha
                WHERE ha.ma_san_pham = sp.ma_san_pham
                ORDER BY ha.la_anh_chinh DESC LIMIT 1) AS anh_chinh,
@@ -81,6 +134,13 @@ router.get('/', async (req, res, next) => {
        FROM san_pham sp
        JOIN thuong_hieu th ON th.ma_thuong_hieu = sp.ma_thuong_hieu
        JOIN danh_muc dm ON dm.ma_danh_muc = sp.ma_danh_muc
+       LEFT JOIN (
+         SELECT ctdh.ma_san_pham, SUM(ctdh.so_luong) AS so_luong_da_ban
+         FROM chi_tiet_don_hang ctdh
+         JOIN don_hang dh ON dh.ma_don_hang = ctdh.ma_don_hang
+         WHERE dh.trang_thai_don_hang <> 'DA_HUY'
+         GROUP BY ctdh.ma_san_pham
+       ) sales ON sales.ma_san_pham = sp.ma_san_pham
        ${whereClause}
        ORDER BY ${orderBy}
        LIMIT ${safeLimit} OFFSET ${offset}`,
@@ -90,6 +150,7 @@ router.get('/', async (req, res, next) => {
     const { rows: countRows } = await db.query(
       `SELECT COUNT(*)::int AS total
        FROM san_pham sp
+       JOIN thuong_hieu th ON th.ma_thuong_hieu = sp.ma_thuong_hieu
        JOIN danh_muc dm ON dm.ma_danh_muc = sp.ma_danh_muc
        ${whereClause}`,
       params
@@ -124,6 +185,10 @@ router.get('/compare', async (req, res, next) => {
 
     const { rows } = await db.query(
       `SELECT sp.*, th.ten_thuong_hieu, dm.ten_danh_muc,
+              (sp.gia_flash_sale IS NOT NULL
+               AND sp.flash_sale_bat_dau <= NOW()
+               AND sp.flash_sale_ket_thuc >= NOW()
+               AND sp.flash_sale_so_luong > 0) AS dang_flash_sale,
               (SELECT ha.duong_dan_anh FROM hinh_anh_san_pham ha
                WHERE ha.ma_san_pham = sp.ma_san_pham
                ORDER BY ha.la_anh_chinh DESC LIMIT 1) AS anh_chinh

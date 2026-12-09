@@ -66,7 +66,41 @@ async function sendPreOrderReminderEmail({ to, fullName, orderCode, remainingAmo
   });
 }
 
+async function sendLowStockAlertEmail({ to, items }) {
+  const mailer = getTransporter();
+  const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+  const rowsHtml = items
+    .map(
+      (p) =>
+        `<tr><td style="padding:6px 10px;border:1px solid #e2e8f0;">${p.ten_san_pham}</td><td style="padding:6px 10px;border:1px solid #e2e8f0;text-align:right;font-weight:bold;color:#dc2626;">${p.so_luong_kha_dung}</td><td style="padding:6px 10px;border:1px solid #e2e8f0;text-align:right;">${p.so_luong_ton_kho}</td></tr>`
+    )
+    .join('');
+
+  await mailer.sendMail({
+    from,
+    to,
+    subject: `[Nhựa Store] Cảnh báo ${items.length} sản phẩm chạm ngưỡng tồn kho thấp`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <h2 style="color: #0f172a; margin-top: 0;">Cảnh báo tồn kho dưới ngưỡng an toàn</h2>
+        <p>Hệ thống ghi nhận <strong>${items.length}</strong> sản phẩm đang ở mức tồn khả dụng thấp:</p>
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead>
+            <tr style="background:#f8fafc;">
+              <th style="padding:6px 10px;border:1px solid #e2e8f0;text-align:left;">Sản phẩm</th>
+              <th style="padding:6px 10px;border:1px solid #e2e8f0;text-align:right;">Khả dụng</th>
+              <th style="padding:6px 10px;border:1px solid #e2e8f0;text-align:right;">Vật lý</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `,
+  });
+}
+
 module.exports = {
   sendOtpEmail,
   sendPreOrderReminderEmail,
+  sendLowStockAlertEmail,
 };

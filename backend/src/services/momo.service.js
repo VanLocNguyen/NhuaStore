@@ -6,13 +6,18 @@ function ensureMoMoConfig() {
   if (!MOMO_PARTNER_CODE || !MOMO_ACCESS_KEY || !MOMO_SECRET_KEY) {
     throw new Error('Thiếu cấu hình MoMo (MOMO_PARTNER_CODE, MOMO_ACCESS_KEY, MOMO_SECRET_KEY) trong file .env');
   }
+  const publicOrigin = (process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
   return {
     partnerCode: MOMO_PARTNER_CODE,
     accessKey: MOMO_ACCESS_KEY,
     secretKey: MOMO_SECRET_KEY,
     endpoint: (MOMO_ENDPOINT || 'https://test-payment.momo.vn/v2/gateway/api').replace(/\/$/, ''),
-    redirectUrl: process.env.MOMO_REDIRECT_URL || 'http://localhost:5173/checkout/result',
-    ipnUrl: process.env.MOMO_IPN_URL || 'http://localhost:5000/api/webhooks/momo',
+    redirectUrl:
+      process.env.MOMO_REDIRECT_URL ||
+      (publicOrigin ? `${publicOrigin}/checkout/result` : 'http://localhost:5173/checkout/result'),
+    ipnUrl:
+      process.env.MOMO_IPN_URL ||
+      (publicOrigin ? `${publicOrigin}/api/webhooks/momo` : 'http://localhost:5000/api/webhooks/momo'),
   };
 }
 

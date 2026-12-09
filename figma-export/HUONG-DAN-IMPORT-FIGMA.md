@@ -6,7 +6,7 @@ Cấu trúc này khớp chính xác **giới hạn 3 Page miễn phí của gói
 
 | Page trong Figma | File gộp 1 lần kéo (có sẵn Desktop + Mobile) | Thư mục file lẻ (Desktop & Mobile) | Số khung hình |
 |---|---|---|---|
-| **01 — Khách hàng** | `Page-01-Khach-Hang.html` | `01-Page-Khach-Hang/` | 16 Desktop + 16 Mobile |
+| **01 — Khách hàng** | `Page-01-Khach-Hang.html` | `01-Page-Khach-Hang/` | 17 Desktop + 17 Mobile |
 | **02 — Nhân viên** | `Page-02-Nhan-Vien.html` | `02-Page-Nhan-Vien/` | 4 Desktop + 4 Mobile |
 | **03 — Quản trị viên** | `Page-03-Quan-Tri-Vien.html` | `03-Page-Quan-Tri-Vien/` | 5 Desktop + 5 Mobile |
 
@@ -18,7 +18,7 @@ Cấu trúc này khớp chính xác **giới hạn 3 Page miễn phí của gói
    - `03 — Quản trị viên`
 2. Mở plugin **html.to.design** → chọn tab **File / Drag & drop `.html`**.
 3. **Cách nhanh nhất (3 lần kéo-thả)**:
-   - Ở Page `01 — Khách hàng`: kéo `Page-01-Khach-Hang.html` vào plugin → tự tạo sẵn 2 khu vực **Bảng Desktop (1440px)** và **Bảng Mobile (390px)** đầy đủ 32 khung hình.
+   - Ở Page `01 — Khách hàng`: kéo `Page-01-Khach-Hang.html` vào plugin → tự tạo sẵn 2 khu vực **Bảng Desktop (1440px)** và **Bảng Mobile (390px)** đầy đủ 34 khung hình.
    - Ở Page `02 — Nhân viên`: kéo `Page-02-Nhan-Vien.html` vào plugin (8 khung hình).
    - Ở Page `03 — Quản trị viên`: kéo `Page-03-Quan-Tri-Vien.html` vào plugin (10 khung hình).
 4. **Tự động tách Section & nối toàn bộ Prototype trong 1 click** *(Miễn phí gói Starter)*:

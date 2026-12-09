@@ -415,15 +415,23 @@ $$ LANGUAGE plpgsql;
 
 DROP TRIGGER IF EXISTS trg_validate_bandai_gunpla_grade ON "san_pham";
 CREATE TRIGGER trg_validate_bandai_gunpla_grade
-  BEFORE INSERT OR UPDATE OF "cap_do_grade", "ma_thuong_hieu", "ma_danh_muc" ON "san_pham"
+  BEFORE INSERT OR UPDATE OF "cap_do_grade", "ma_thuong_hieu", "ma_danh_muc", "ten_san_pham", "dong_san_pham" ON "san_pham"
   FOR EACH ROW EXECUTE FUNCTION fn_validate_bandai_gunpla_grade();
 
 -- ============================================================================
 -- CHỈ MỤC TỐI ƯU TRUY VẤN (INDEXES)
 -- ============================================================================
 CREATE INDEX IF NOT EXISTS "idx_san_pham_filter" ON "san_pham" ("da_xoa", "trang_thai_hang", "ma_danh_muc", "ma_thuong_hieu", "cap_do_grade");
+CREATE INDEX IF NOT EXISTS "idx_hinh_anh_san_pham_main" ON "hinh_anh_san_pham" ("ma_san_pham", "la_anh_chinh" DESC, "thu_tu_hien_thi" ASC);
 CREATE INDEX IF NOT EXISTS "idx_don_hang_user_status" ON "don_hang" ("ma_nguoi_dung", "trang_thai_don_hang", "ngay_tao" DESC);
 CREATE INDEX IF NOT EXISTS "idx_don_hang_cron_online" ON "don_hang" ("trang_thai_don_hang", "han_thanh_toan") WHERE "trang_thai_don_hang" = 'CHO_THANH_TOAN';
 CREATE INDEX IF NOT EXISTS "idx_don_hang_cron_preorder" ON "don_hang" ("loai_don_hang", "han_tat_toan_pre_order") WHERE "loai_don_hang" = 'PRE_ORDER';
 CREATE INDEX IF NOT EXISTS "idx_don_hang_tracking" ON "don_hang" ("ma_van_don_buu_cuc");
+CREATE INDEX IF NOT EXISTS "idx_chi_tiet_don_hang_order" ON "chi_tiet_don_hang" ("ma_don_hang");
+CREATE INDEX IF NOT EXISTS "idx_chi_tiet_don_hang_product" ON "chi_tiet_don_hang" ("ma_san_pham");
+CREATE INDEX IF NOT EXISTS "idx_dia_chi_user" ON "dia_chi_giao_hang" ("ma_nguoi_dung") WHERE "da_xoa" = false;
+CREATE UNIQUE INDEX IF NOT EXISTS "uq_dia_chi_default_per_user" ON "dia_chi_giao_hang" ("ma_nguoi_dung") WHERE "la_dia_chi_mac_dinh" = true AND "da_xoa" = false;
+CREATE INDEX IF NOT EXISTS "idx_doi_tra_order" ON "yeu_cau_doi_tra" ("ma_don_hang");
+CREATE INDEX IF NOT EXISTS "idx_doi_tra_user" ON "yeu_cau_doi_tra" ("ma_nguoi_dung");
+CREATE INDEX IF NOT EXISTS "idx_chi_tiet_nhap_kho_phieu" ON "chi_tiet_nhap_kho" ("ma_phieu_nhap");
 CREATE INDEX IF NOT EXISTS "idx_bai_viet_chuyen_muc" ON "bai_viet_tin_tuc" ("da_xoa", "da_xuat_ban", "chuyen_muc");
