@@ -1,3 +1,13 @@
+/**
+ * @fileoverview Trang Cổng Quản trị viên (/admin) của Nhựa Store.
+ * Chỉ dành cho tài khoản vai trò QUAN_TRI_VIEN, gồm 5 tab quản trị chính:
+ * 1. Dashboard & Báo cáo: KPI tổng quan, biểu đồ doanh thu 30 ngày, phân bố doanh số 4 hạng, tỷ lệ hủy/đổi trả, tồn kho thấp, xuất Excel/PDF.
+ * 2. Sản phẩm & Flash Sale: CRUD sản phẩm, quản lý thư viện 4 nhóm ảnh (modal), bật/tắt Flash Sale và cập nhật tiến độ Pre-order.
+ * 3. Danh mục, Hãng & Coupon: CRUD mã giảm giá/voucher, danh mục cha-con và thương hiệu.
+ * 4. Duyệt Đổi trả & Hoàn tiền MoMo: Phê duyệt đổi kit mới, hoàn tiền MoMo hoặc từ chối sau khi Staff kiểm định.
+ * 5. Tài khoản RBAC & Đánh giá: Tạo tài khoản nội bộ, đổi vai trò, khóa/mở khóa, chỉnh điểm/hạng thành viên và kiểm duyệt đánh giá sản phẩm.
+ */
+
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Image as ImageIcon, Pencil, Trash2, Upload } from 'lucide-react';
@@ -15,6 +25,7 @@ import {
   IMAGE_GROUP_LABELS,
 } from '../utils/format';
 
+/** Bảng màu Tailwind đại diện cho từng hạng thành viên trên biểu đồ doanh số. */
 const TIER_COLORS = {
   NEWBIE: 'bg-neutral-500',
   ME_NHUA: 'bg-blue-600',
@@ -22,6 +33,7 @@ const TIER_COLORS = {
   TRUM_NHUA: 'bg-emerald-600',
 };
 
+/** Giá trị khởi tạo mặc định cho biểu mẫu tạo/sửa sản phẩm. */
 const EMPTY_PROD_FORM = {
   ten_san_pham: '',
   duong_dan_slug: '',
@@ -45,14 +57,22 @@ const EMPTY_PROD_FORM = {
   ngay_phat_hanh_du_kien: '',
 };
 
+/**
+ * Component trang Cổng Quản trị viên (/admin).
+ * Cung cấp toàn bộ giao diện giám sát kinh doanh và quản trị dữ liệu hệ thống.
+ *
+ * @returns {JSX.Element} Giao diện Cổng Admin hoặc màn hình yêu cầu đăng nhập tài khoản QUAN_TRI_VIEN.
+ */
 export default function AdminPortalPage() {
   const { isAdmin, user } = useAuth();
   const { showToast } = useCart();
 
+  // Trạng thái điều hướng tab, tải dữ liệu và khóa nút khi gọi API
   const [tab, setTab] = useState('dashboard'); // dashboard | products | catalog | returns | users
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState('');
 
+  // Dữ liệu quản trị chính tải từ backend
   const [dashboard, setDashboard] = useState(null);
   const [products, setProducts] = useState([]);
   const [productSearch, setProductSearch] = useState('');
@@ -64,12 +84,12 @@ export default function AdminPortalPage() {
   const [users, setUsers] = useState([]);
   const [reviews, setReviews] = useState([]);
 
-  // Product Create / Edit
+  // Trạng thái form thêm / chỉnh sửa sản phẩm
   const [showProdForm, setShowProdForm] = useState(false);
   const [editingProdId, setEditingProdId] = useState('');
   const [prodForm, setProdForm] = useState(EMPTY_PROD_FORM);
 
-  // 4-Group Image Manager Modal
+  // Trạng thái modal quản lý thư viện 4 nhóm ảnh sản phẩm
   const [imgModalProd, setImgModalProd] = useState(null);
   const [prodImages, setProdImages] = useState([]);
   const [newImgForm, setNewImgForm] = useState({
@@ -78,7 +98,7 @@ export default function AdminPortalPage() {
     la_anh_chinh: false,
   });
 
-  // Flash Sale
+  // Trạng thái form cấu hình Flash Sale cho sản phẩm được chọn
   const [flashTarget, setFlashTarget] = useState(null);
   const [flashForm, setFlashForm] = useState({
     gia_flash_sale: '',
@@ -87,7 +107,7 @@ export default function AdminPortalPage() {
     flash_sale_so_luong: 10,
   });
 
-  // Categories / Brands / Coupons
+  // Trạng thái form CRUD Danh mục, Thương hiệu và Mã giảm giá (Coupon)
   const [catForm, setCatForm] = useState({ ten_danh_muc: '', duong_dan_slug: '', ma_danh_muc_cha: '' });
   const [editingCatId, setEditingCatId] = useState('');
   const [brandForm, setBrandForm] = useState({ ten_thuong_hieu: '', quoc_gia: 'Nhật Bản', logo_url: '' });
@@ -103,7 +123,7 @@ export default function AdminPortalPage() {
   });
   const [editingCouponId, setEditingCouponId] = useState('');
 
-  // Users / Loyalty
+  // Trạng thái form tạo nhân viên nội bộ và chỉnh sửa điểm/hạng thành viên
   const [staffForm, setStaffForm] = useState({
     ho_ten: '',
     email: '',
@@ -114,9 +134,14 @@ export default function AdminPortalPage() {
   const [loyaltyEditId, setLoyaltyEditId] = useState('');
   const [loyaltyForm, setLoyaltyForm] = useState({ diem_tich_luy: 0, hang_thanh_vien: 'NEWBIE' });
 
+  /**
+   * Tải đồng thời toàn bộ dữ liệu quản trị cho 5 tab:
+   * dashboard KPI, sản phẩm, danh mục, thương hiệu, mã giảm giá, đổi trả, tài khoản người dùng và đánh giá.
+   */
   const loadAll = async () => {
     setLoading(true);
     try {
+      // Gọi song song các endpoint quản trị; từng nhánh bắt lỗi riêng để không chặn hiển thị các tab khác
       const [dRes, pRes, catRes, brRes, cRes, rRes, uRes, rvRes] = await Promise.all([
         api.get('/admin/dashboard').catch(() => ({ data: { data: null } })),
         api.get('/products', { params: { limit: 200 } }).catch(() => ({ data: { data: { items: [] } } })),
@@ -138,6 +163,7 @@ export default function AdminPortalPage() {
       setUsers(uRes.data?.data || []);
       setReviews(rvRes.data?.data || []);
 
+      // Gán sẵn thương hiệu và danh mục mặc định cho form sản phẩm nếu chưa được chọn
       if (brList.length && !prodForm.ma_thuong_hieu) {
         setProdForm((f) => ({
           ...f,
@@ -150,10 +176,14 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Tự động tải toàn bộ dữ liệu quản trị khi xác nhận người dùng có quyền QUAN_TRI_VIEN.
+   */
   useEffect(() => {
     if (isAdmin) loadAll();
   }, [isAdmin]);
 
+  // Chặn truy cập nếu không phải tài khoản QUAN_TRI_VIEN
   if (!isAdmin) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-12">
@@ -174,6 +204,12 @@ export default function AdminPortalPage() {
     );
   }
 
+  /**
+   * Chuyển đổi chuỗi tiếng Việt thành slug URL không dấu, viết thường, ngăn cách bằng dấu gạch ngang.
+   *
+   * @param {string} str - Chuỗi đầu vào (tên sản phẩm hoặc tên danh mục).
+   * @returns {string} Chuỗi slug chuẩn hóa dùng cho URL.
+   */
   const slugify = (str) =>
     String(str || '')
       .toLowerCase()
@@ -183,6 +219,11 @@ export default function AdminPortalPage() {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
 
+  /**
+   * Tải về báo cáo kinh doanh tổng hợp từ backend dưới dạng tệp Excel (.xlsx) hoặc PDF (.pdf).
+   *
+   * @param {'excel'|'pdf'} format - Định dạng báo cáo cần xuất.
+   */
   const handleExport = async (format) => {
     setBusyKey(`export-${format}`);
     try {
@@ -200,7 +241,11 @@ export default function AdminPortalPage() {
     }
   };
 
-  // --- PRODUCTS ---
+  // --- QUẢN LÝ SẢN PHẨM ---
+
+  /**
+   * Mở form thêm sản phẩm mới với các giá trị mặc định và thương hiệu/danh mục đầu tiên.
+   */
   const openCreateProduct = () => {
     setEditingProdId('');
     setProdForm({
@@ -211,6 +256,11 @@ export default function AdminPortalPage() {
     setShowProdForm(true);
   };
 
+  /**
+   * Nạp thông tin một sản phẩm hiện có lên form để chỉnh sửa và cuộn lên đầu trang.
+   *
+   * @param {object} p - Đối tượng sản phẩm cần chỉnh sửa.
+   */
   const openEditProduct = (p) => {
     setEditingProdId(p.ma_san_pham);
     setProdForm({
@@ -239,6 +289,12 @@ export default function AdminPortalPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  /**
+   * Lưu sản phẩm mới hoặc cập nhật sản phẩm đang chỉnh sửa lên backend.
+   * Tự động sinh slug từ tên sản phẩm nếu để trống và chuẩn hóa các trường tùy chọn sang null.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form sản phẩm.
+   */
   const handleSaveProduct = async (e) => {
     e.preventDefault();
     setBusyKey('save-prod');
@@ -268,6 +324,12 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Xóa mềm một sản phẩm khỏi cửa hàng sau khi xác nhận với quản trị viên.
+   *
+   * @param {string} id - Mã sản phẩm cần xóa mềm.
+   * @param {string} name - Tên sản phẩm hiển thị trong hộp thoại xác nhận.
+   */
   const handleSoftDeleteProduct = async (id, name) => {
     if (!window.confirm(`Xác nhận xóa mềm sản phẩm "${name}"?`)) return;
     setBusyKey(`del-prod-${id}`);
@@ -282,7 +344,13 @@ export default function AdminPortalPage() {
     }
   };
 
-  // --- 4-GROUP IMAGES ---
+  // --- QUẢN LÝ THƯ VIỆN 4 NHÓM ẢNH SẢN PHẨM ---
+
+  /**
+   * Mở modal quản lý thư viện 4 nhóm ảnh cho sản phẩm và tải danh sách ảnh hiện tại của sản phẩm đó.
+   *
+   * @param {object} p - Đối tượng sản phẩm cần quản lý ảnh.
+   */
   const openImageManager = async (p) => {
     setImgModalProd(p);
     setNewImgForm({ duong_dan_anh: '', loai_hinh_anh: 'ANH_MO_HINH', la_anh_chinh: false });
@@ -294,6 +362,11 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Tải tệp ảnh sản phẩm lên server và gán URL vào form thêm ảnh trong modal.
+   *
+   * @param {File|undefined} file - Tệp hình ảnh người dùng chọn.
+   */
   const handleUploadProductImageFile = async (file) => {
     if (!file) return;
     setBusyKey('upload-prod-img');
@@ -312,6 +385,11 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Thêm ảnh mới (theo loại nhóm ảnh và cờ ảnh chính) vào thư viện của sản phẩm đang mở trong modal.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form thêm ảnh sản phẩm.
+   */
   const handleAddProductImage = async (e) => {
     e.preventDefault();
     if (!imgModalProd || !newImgForm.duong_dan_anh.trim()) return;
@@ -330,6 +408,11 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Xóa vĩnh viễn một ảnh khỏi thư viện ảnh của sản phẩm.
+   *
+   * @param {string} imageId - Mã hình ảnh cần xóa.
+   */
   const handleDeleteProductImage = async (imageId) => {
     if (!imgModalProd) return;
     setBusyKey(`del-img-${imageId}`);
@@ -345,7 +428,13 @@ export default function AdminPortalPage() {
     }
   };
 
-  // --- FLASH SALE & PRE-ORDER ---
+  // --- FLASH SALE & TIẾN ĐỘ PRE-ORDER ---
+
+  /**
+   * Mở bảng cấu hình Flash Sale cho một sản phẩm, gợi ý sẵn giá giảm 15% và khung thời gian 24 giờ nếu chưa cài đặt.
+   *
+   * @param {object} p - Đối tượng sản phẩm cần cấu hình Flash Sale.
+   */
   const handleOpenFlashSale = (p) => {
     const nowLocal = toLocalDateTimeInput(new Date());
     const endLocal = toLocalDateTimeInput(new Date(Date.now() + 24 * 60 * 60 * 1000));
@@ -358,6 +447,11 @@ export default function AdminPortalPage() {
     });
   };
 
+  /**
+   * Lưu cấu hình kích hoạt Flash Sale cho sản phẩm đang chọn (chuyển thời gian địa phương sang ISO UTC).
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form Flash Sale.
+   */
   const handleSaveFlashSale = async (e) => {
     e.preventDefault();
     if (!flashTarget) return;
@@ -379,6 +473,9 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Tắt chương trình Flash Sale đang áp dụng cho sản phẩm đang chọn bằng cách xóa sạch giá và khung giờ sale.
+   */
   const handleDisableFlashSale = async () => {
     if (!flashTarget) return;
     setBusyKey('clear-fs');
@@ -399,6 +496,13 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Cập nhật tiến độ đợt hàng Pre-order (DAT_NSX -> VAN_CHUYEN -> HANG_VE_KHO).
+   * Khi chuyển sang HANG_VE_KHO, yêu cầu xác nhận vì backend sẽ tự chuyển các đơn đã cọc sang CHO_TAT_TOAN và gửi email nhắc tất toán hàng loạt.
+   *
+   * @param {object} p - Sản phẩm Pre-order cần cập nhật tiến độ.
+   * @param {'DAT_NSX'|'VAN_CHUYEN'|'HANG_VE_KHO'} tien_do_pre_order - Trạng thái tiến độ mới.
+   */
   const handlePreOrderProgress = async (p, tien_do_pre_order) => {
     if (
       tien_do_pre_order === 'HANG_VE_KHO' &&
@@ -425,7 +529,13 @@ export default function AdminPortalPage() {
     }
   };
 
-  // --- CATEGORIES, BRANDS, COUPONS ---
+  // --- DANH MỤC, THƯƠNG HIỆU & MÃ GIẢM GIÁ (COUPON) ---
+
+  /**
+   * Tạo mới hoặc cập nhật danh mục sản phẩm (hỗ trợ danh mục cha - con).
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form danh mục.
+   */
   const handleSaveCategory = async (e) => {
     e.preventDefault();
     setBusyKey('save-cat');
@@ -452,6 +562,12 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Xóa mềm danh mục sản phẩm sau khi xác nhận.
+   *
+   * @param {string} id - Mã danh mục cần xóa mềm.
+   * @param {string} name - Tên danh mục hiển thị khi xác nhận.
+   */
   const handleDeleteCategory = async (id, name) => {
     if (!window.confirm(`Xóa mềm danh mục "${name}"?`)) return;
     try {
@@ -463,6 +579,11 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Tạo mới hoặc cập nhật thông tin thương hiệu / nhà sản xuất.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form thương hiệu.
+   */
   const handleSaveBrand = async (e) => {
     e.preventDefault();
     setBusyKey('save-brand');
@@ -484,6 +605,12 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Xóa mềm một thương hiệu sau khi xác nhận.
+   *
+   * @param {string} id - Mã thương hiệu cần xóa mềm.
+   * @param {string} name - Tên thương hiệu hiển thị khi xác nhận.
+   */
   const handleDeleteBrand = async (id, name) => {
     if (!window.confirm(`Xóa mềm thương hiệu "${name}"?`)) return;
     try {
@@ -495,6 +622,11 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Tạo mới hoặc cập nhật mã giảm giá / voucher (theo %, số tiền cố định hoặc freeship).
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form voucher.
+   */
   const handleSaveCoupon = async (e) => {
     e.preventDefault();
     setBusyKey('save-coupon');
@@ -524,6 +656,12 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Xóa mềm một mã giảm giá sau khi xác nhận.
+   *
+   * @param {string} id - Mã định danh voucher cần xóa mềm.
+   * @param {string} code - Mã code voucher hiển thị khi xác nhận.
+   */
   const handleDeleteCoupon = async (id, code) => {
     if (!window.confirm(`Xóa mềm mã giảm giá "${code}"?`)) return;
     try {
@@ -535,7 +673,14 @@ export default function AdminPortalPage() {
     }
   };
 
-  // --- RETURNS, USERS & REVIEWS ---
+  // --- ĐỔI TRẢ, TÀI KHOẢN RBAC & KIỂM DUYỆT ĐÁNH GIÁ ---
+
+  /**
+   * Phê duyệt quyết định cuối cùng của Admin đối với hồ sơ đổi trả (đổi kit mới, hoàn tiền MoMo hoặc từ chối).
+   *
+   * @param {string} id - Mã yêu cầu đổi trả.
+   * @param {'DA_DUYET_DOI_HANG'|'DA_HOAN_TIEN'|'TU_CHOI'} decision - Quyết định phê duyệt.
+   */
   const handleApproveReturn = async (id, decision) => {
     if (!window.confirm(`Xác nhận phê duyệt đổi trả với quyết định: ${decision}?`)) return;
     setBusyKey(`ret-${id}`);
@@ -553,6 +698,11 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Tạo tài khoản nhân sự nội bộ mới với vai trò NHAN_VIEN hoặc QUAN_TRI_VIEN.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form tạo tài khoản nội bộ.
+   */
   const handleCreateStaff = async (e) => {
     e.preventDefault();
     setBusyKey('create-staff');
@@ -568,6 +718,11 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Chuyển đổi trạng thái khóa/mở khóa (TAM_KHOA <-> HOAT_DONG) của một tài khoản người dùng.
+   *
+   * @param {object} u - Đối tượng người dùng cần thay đổi trạng thái.
+   */
   const handleToggleUserStatus = async (u) => {
     const nextStatus = u.trang_thai_tai_khoan === 'TAM_KHOA' ? 'HOAT_DONG' : 'TAM_KHOA';
     setBusyKey(`u-status-${u.ma_nguoi_dung}`);
@@ -582,6 +737,12 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Thay đổi vai trò phân quyền RBAC (KHACH_HANG / NHAN_VIEN / QUAN_TRI_VIEN) của người dùng sau khi xác nhận.
+   *
+   * @param {object} u - Đối tượng người dùng cần đổi vai trò.
+   * @param {'KHACH_HANG'|'NHAN_VIEN'|'QUAN_TRI_VIEN'} nextRole - Vai trò mới.
+   */
   const handleChangeUserRole = async (u, nextRole) => {
     if (nextRole === u.vai_tro) return;
     if (!window.confirm(`Đổi vai trò của ${u.ho_ten} sang ${nextRole}?`)) return;
@@ -597,6 +758,11 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Lưu điều chỉnh thủ công điểm tích lũy và hạng thành viên cho một tài khoản khách hàng.
+   *
+   * @param {string} userId - Mã người dùng cần cập nhật điểm/hạng.
+   */
   const handleSaveLoyalty = async (userId) => {
     setBusyKey(`loyalty-${userId}`);
     try {
@@ -614,6 +780,12 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Cập nhật trạng thái kiểm duyệt của đánh giá sản phẩm (duyệt hiển thị hoặc ẩn/từ chối).
+   *
+   * @param {string} id - Mã đánh giá.
+   * @param {'DA_DUYET'|'BI_TU_CHOI'} trang_thai_duyet - Trạng thái duyệt mới.
+   */
   const handleReviewStatus = async (id, trang_thai_duyet) => {
     setBusyKey(`rev-st-${id}`);
     try {
@@ -627,6 +799,11 @@ export default function AdminPortalPage() {
     }
   };
 
+  /**
+   * Xóa vĩnh viễn một đánh giá vi phạm sau khi xác nhận.
+   *
+   * @param {string} id - Mã đánh giá cần xóa.
+   */
   const handleDeleteReview = async (id) => {
     if (!window.confirm('Xác nhận xóa vĩnh viễn đánh giá này?')) return;
     setBusyKey(`rev-del-${id}`);
@@ -641,6 +818,7 @@ export default function AdminPortalPage() {
     }
   };
 
+  // Trích xuất các chỉ số KPI và giá trị cực đại để tính chiều cao/chiều rộng cột biểu đồ Dashboard
   const kpi = dashboard?.tong_quan || {};
   const lowStock = dashboard?.canh_bao_ton_thap || [];
   const dailyRevenue = dashboard?.doanh_thu_theo_ngay || [];
@@ -649,6 +827,7 @@ export default function AdminPortalPage() {
   const maxDailyRev = Math.max(...dailyRevenue.map((d) => Number(d.doanh_thu || 0)), 1);
   const maxTierRev = Math.max(...tierSales.map((t) => Number(t.doanh_so || 0)), 1);
 
+  // Lọc danh sách sản phẩm theo tên sản phẩm, tên thương hiệu hoặc cấp độ Grade
   const filteredProducts = products.filter((p) => {
     const q = productSearch.trim().toLowerCase();
     if (!q) return true;
@@ -662,7 +841,7 @@ export default function AdminPortalPage() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-        {/* Left Runner Navy Sidebar */}
+        {/* Thanh điều hướng bên trái (Cổng Quản trị Admin) */}
         <aside className="rounded-lg border border-neutral-800 bg-brand-navy p-4 text-white lg:col-span-3">
           <div className="border-b border-neutral-800 pb-3">
             <div className="font-mono text-xs font-bold text-brand-orange">CỔNG QUẢN TRỊ ADMIN</div>
@@ -691,10 +870,12 @@ export default function AdminPortalPage() {
           </nav>
         </aside>
 
+        {/* Nội dung chính theo tab đang chọn */}
         <section className="min-w-0 lg:col-span-9">
+          {/* Tab 1: Dashboard KPI, biểu đồ doanh thu & cảnh báo tồn thấp */}
           {tab === 'dashboard' && (
             <div className="space-y-5">
-              {/* KPI Header */}
+              {/* Khối KPI tổng quan & nút xuất báo cáo Excel/PDF */}
               <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
                   <h1 className="text-base font-black text-brand-navy">Tổng quan Quản trị Nhựa Store</h1>
@@ -743,7 +924,7 @@ export default function AdminPortalPage() {
                 </div>
               </div>
 
-              {/* Charts Row */}
+              {/* Hàng biểu đồ doanh thu 30 ngày và phân bố doanh số 4 hạng thành viên */}
               <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                 <div className="space-y-3 rounded-lg border border-neutral-200 bg-white p-5 lg:col-span-7">
                   <div className="flex items-center justify-between border-b border-neutral-200 pb-2">
@@ -828,7 +1009,7 @@ export default function AdminPortalPage() {
                 </div>
               </div>
 
-              {/* Low stock warning */}
+              {/* Bảng cảnh báo tồn kho khả dụng thấp */}
               <div className="space-y-3 rounded-lg border border-neutral-200 bg-white p-5">
                 <h2 className="text-sm font-black uppercase text-brand-navy">
                   Cảnh báo tồn khả dụng thấp (&le; 5 hộp)
@@ -869,6 +1050,7 @@ export default function AdminPortalPage() {
             </div>
           )}
 
+          {/* Tab 2: Quản lý sản phẩm, Flash Sale & tiến độ Pre-order */}
           {tab === 'products' && (
             <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-2.5">
@@ -1327,9 +1509,10 @@ export default function AdminPortalPage() {
             </div>
           )}
 
+          {/* Tab 3: Quản lý Voucher, Danh mục và Thương hiệu */}
           {tab === 'catalog' && (
             <div className="space-y-5 text-xs">
-              {/* Coupons CRUD */}
+              {/* Mục 1: CRUD Mã giảm giá / Voucher */}
               <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5">
                 <h1 className="border-b border-neutral-200 pb-2 text-base font-black text-brand-navy">
                   1. Quản lý Mã giảm giá / Voucher ({coupons.length})
@@ -1484,7 +1667,7 @@ export default function AdminPortalPage() {
                 </div>
               </div>
 
-              {/* Categories CRUD */}
+              {/* Mục 2: CRUD Danh mục sản phẩm */}
               <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5">
                 <h2 className="border-b border-neutral-200 pb-2 text-base font-black text-brand-navy">
                   2. Quản lý Danh mục ({categories.length})
@@ -1575,7 +1758,7 @@ export default function AdminPortalPage() {
                 </div>
               </div>
 
-              {/* Brands CRUD */}
+              {/* Mục 3: CRUD Thương hiệu */}
               <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5">
                 <h2 className="border-b border-neutral-200 pb-2 text-base font-black text-brand-navy">
                   3. Quản lý Thương hiệu ({brands.length})
@@ -1662,6 +1845,7 @@ export default function AdminPortalPage() {
             </div>
           )}
 
+          {/* Tab 4: Phê duyệt yêu cầu đổi trả & hoàn tiền MoMo */}
           {tab === 'returns' && (
             <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 text-xs">
               <h1 className="border-b border-neutral-200 pb-2.5 text-base font-black text-brand-navy">
@@ -1764,6 +1948,7 @@ export default function AdminPortalPage() {
             </div>
           )}
 
+          {/* Tab 5: Quản lý tài khoản RBAC, điểm/hạng và kiểm duyệt đánh giá */}
           {tab === 'users' && (
             <div className="space-y-5">
               <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 text-xs">
@@ -1771,7 +1956,7 @@ export default function AdminPortalPage() {
                   Quản lý Tài khoản RBAC, Điểm thưởng &amp; Hạng thành viên ({users.length})
                 </h1>
 
-                {/* Create Internal Staff Form */}
+                {/* Biểu mẫu tạo tài khoản nhân sự nội bộ */}
                 <form
                   onSubmit={handleCreateStaff}
                   className="grid grid-cols-1 gap-2 rounded border border-neutral-200 bg-neutral-50 p-3 sm:grid-cols-6"
@@ -1929,7 +2114,7 @@ export default function AdminPortalPage() {
                 </div>
               </div>
 
-              {/* Reviews Moderation */}
+              {/* Khu vực kiểm duyệt đánh giá sản phẩm từ khách hàng */}
               <div className="space-y-3 rounded-lg border border-neutral-200 bg-white p-5 text-xs">
                 <h2 className="border-b border-neutral-200 pb-2 text-sm font-black uppercase text-brand-navy">
                   Kiểm duyệt Đánh giá sản phẩm ({reviews.length})
@@ -1989,7 +2174,7 @@ export default function AdminPortalPage() {
         </section>
       </div>
 
-      {/* 4-Group Product Image Manager Modal */}
+      {/* Modal quản lý thư viện 4 nhóm ảnh sản phẩm */}
       {imgModalProd && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"

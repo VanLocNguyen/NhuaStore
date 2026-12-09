@@ -28,7 +28,7 @@ Table nguoi_dung as "Người Dùng" {
   otp_het_han timestamp [note: 'Thời điểm hết hạn OTP (5 phút)']
   otp_so_lan_sai int [not null, default: 0, note: 'Số lần nhập sai OTP liên tiếp, >= 5 lần khóa 15 phút (CHECK >= 0)']
   otp_khoa_den timestamp [note: 'Thời điểm hết hạn tạm khóa xác thực OTP (15 phút)']
-  refresh_token_hash varchar(255) [note: 'Refresh Token đã băm bcrypt để cấp lại JWT']
+  refresh_token_hash varchar(255) [note: 'Refresh Token đã băm SHA-256 (tương thích ngược bcrypt cũ) dùng cấp lại JWT']
   ngay_tao timestamp [default: `now()`]
 }
 
@@ -46,6 +46,11 @@ Table dia_chi_giao_hang as "Sổ Địa Chỉ Giao Hàng" {
   la_dia_chi_mac_dinh boolean [not null, default: false, note: 'Đánh dấu địa chỉ ưu tiên (Backend đảm bảo chỉ 1 địa chỉ mặc định/user)']
   da_xoa boolean [not null, default: false, note: 'Xóa mềm: true là ẩn khỏi sổ địa chỉ']
   thoi_gian_xoa timestamp [null]
+
+  indexes {
+    (ma_nguoi_dung) [name: 'idx_dia_chi_user', note: 'Partial index: WHERE da_xoa = false']
+    (ma_nguoi_dung) [unique, name: 'uq_dia_chi_default_per_user', note: 'Partial unique index: WHERE la_dia_chi_mac_dinh = true AND da_xoa = false']
+  }
 }
 
 // =====================================================================
@@ -54,7 +59,7 @@ Table dia_chi_giao_hang as "Sổ Địa Chỉ Giao Hàng" {
 
 Table thuong_hieu as "Thương Hiệu" {
   ma_thuong_hieu varchar(36) [pk, note: 'Mã thương hiệu']
-  ten_thuong_hieu varchar(100) [not null, note: 'Bandai Spirits, Kotobukiya, Tamiya, Motor Nuclear, SNAA, HEMOXIAN, NUKE MATRIX, Blokees...']
+  ten_thuong_hieu varchar(100) [not null, note: 'Bandai Spirits, Kotobukiya, Motor Nuclear, SNAA (Supernova), HEMOXIAN / Nonzero Studio, Blokees']
   quoc_gia varchar(50) [default: 'Nhật Bản']
   logo_url varchar(255)
   da_xoa boolean [not null, default: false, note: 'Xóa mềm: ẩn thương hiệu nhưng bảo toàn sản phẩm và phiếu nhập']
@@ -63,9 +68,9 @@ Table thuong_hieu as "Thương Hiệu" {
 
 Table danh_muc as "Danh Mục Sản Phẩm" {
   ma_danh_muc varchar(36) [pk, note: 'Mã danh mục']
-  ten_danh_muc varchar(100) [not null, note: 'Gunpla, Mô hình Nhân vật (Girlpla), Mecha & Robot khác, Blokees & Blind Box, Dụng cụ & Phụ kiện, Pre-Order...']
+  ten_danh_muc varchar(100) [not null, note: 'Gunpla, Mecha & Robot khác, Blokees & Blind Box, Transformers, Ultraman & Kamen Rider, Marvel & Siêu Anh Hùng, Dụng cụ & Phụ kiện, Hàng Đặt Trước (Pre-Order)...']
   duong_dan_slug varchar(150) [unique, not null]
-  ma_danh_muc_cha varchar(36) [note: 'Danh mục cấp cha nếu là danh mục con (cây cha - con)']
+  ma_danh_muc_cha varchar(36) [note: 'Danh mục cấp cha nếu là danh mục con (cây đa cấp, truy vấn đệ quy WITH RECURSIVE)']
   da_xoa boolean [not null, default: false, note: 'Xóa mềm: ẩn danh mục khỏi menu nhưng không làm mồ côi sản phẩm']
   thoi_gian_xoa timestamp [null]
 }
@@ -93,6 +98,12 @@ Table san_pham as "Sản Phẩm Mô Hình" {
   flash_sale_bat_dau timestamp [note: 'Thời điểm bắt đầu Flash Sale']
   flash_sale_ket_thuc timestamp [note: 'Thời điểm kết thúc Flash Sale']
   flash_sale_so_luong int [not null, default: 0, note: 'Số lượng suất bán giá Flash Sale còn lại (CHECK >= 0)']
+  la_blind_box boolean [not null, default: false, note: 'Đánh dấu sản phẩm Blind Box (hỗ trợ cấu hình giá hộp lẻ và full box)']
+  so_hop_moi_full_box int [not null, default: 0, note: 'Số hộp lẻ trong 1 bộ Full Box nguyên seal (CHECK >= 0)']
+  gia_hop_le_niem_yet decimal(12,2) [note: 'Giá niêm yết 1 hộp lẻ Blind Box (CHECK IS NULL OR >= 0)']
+  gia_hop_le_khuyen_mai decimal(12,2) [note: 'Giá khuyến mãi 1 hộp lẻ Blind Box (CHECK IS NULL OR >= 0)']
+  gia_full_box_niem_yet decimal(12,2) [note: 'Giá niêm yết 1 bộ Full Box Blind Box (CHECK IS NULL OR >= 0)']
+  gia_full_box_khuyen_mai decimal(12,2) [note: 'Giá khuyến mãi 1 bộ Full Box Blind Box (CHECK IS NULL OR >= 0)']
   cap_do_grade varchar(50) [note: 'SD, EG, HG, HGUC, RG, MG, MG Ver.Ka, MGEX, PG, PG Unleashed, FM, RE/100 (Trigger: chỉ áp dụng cho Gundam thuộc Bandai)']
   ti_le_scale varchar(50) [note: 'Non-scale, 1/144, 1/100, 1/72, 1/60, 1/12...']
   do_kho varchar(30) [default: 'TRUNG_BINH', note: 'DE, TRUNG_BINH, KHO']
@@ -119,6 +130,10 @@ Table hinh_anh_san_pham as "Hình Ảnh Sản Phẩm" {
   thu_tu int [not null, default: 0, note: 'Thứ tự sắp xếp hiển thị hình ảnh sản phẩm']
   la_anh_chinh boolean [not null, default: false]
 
+  indexes {
+    (ma_san_pham, la_anh_chinh, thu_tu) [name: 'idx_hinh_anh_san_pham_main']
+  }
+
   Note: 'Xóa cứng (Hard Delete): khi admin xóa ảnh thừa/ảnh lỗi thì xóa vĩnh viễn.'
 }
 
@@ -130,6 +145,7 @@ Table gio_hang as "Mục Giỏ Hàng" {
   ma_muc_gio_hang varchar(36) [pk]
   ma_nguoi_dung varchar(36) [not null]
   ma_san_pham varchar(36) [not null]
+  hinh_thuc_mua varchar(20) [not null, default: 'MAC_DINH', note: 'CHECK IN: MAC_DINH, HOP_LE, FULL_BOX (hình thức mua Blind Box)']
   so_luong int [not null, default: 1, note: 'CHECK: so_luong > 0']
   ngay_cap_nhat timestamp [default: `now()`]
 
@@ -217,9 +233,15 @@ Table chi_tiet_don_hang as "Chi Tiết Đơn Hàng" {
   ma_chi_tiet_don varchar(36) [pk, note: 'Mã chi tiết đơn hàng (UUID)']
   ma_don_hang varchar(36) [not null, note: 'Liên kết đơn hàng cha (Bảo toàn vĩnh viễn, không xóa cascade)']
   ma_san_pham varchar(36) [not null, note: 'Sản phẩm đã mua (Sản phẩm không được xóa cứng)']
+  hinh_thuc_mua varchar(20) [not null, default: 'MAC_DINH', note: 'CHECK IN: MAC_DINH, HOP_LE, FULL_BOX (hình thức mua Blind Box)']
   so_luong int [not null, default: 1, note: 'CHECK: so_luong > 0']
   don_gia_snapshot decimal(12,2) [not null, note: 'Lưu giá tại thời điểm đặt hàng, bất biến với thời gian (CHECK >= 0)']
   thanh_tien decimal(12,2) [not null, note: 'CHECK >= 0']
+
+  indexes {
+    (ma_don_hang) [name: 'idx_chi_tiet_don_hang_order']
+    (ma_san_pham) [name: 'idx_chi_tiet_don_hang_product']
+  }
 }
 
 // =====================================================================
@@ -243,6 +265,11 @@ Table yeu_cau_doi_tra as "Yêu Cầu Đổi Trả & Hoàn Tiền" {
   ghi_chu_admin text [note: 'Lý do từ chối hoặc xác nhận từ Admin/Staff']
   ngay_yeu_cau timestamp [default: `now()`]
   ngay_xu_ly timestamp [note: 'Thời điểm Staff/Admin hoàn tất xử lý yêu cầu']
+
+  indexes {
+    (ma_don_hang) [name: 'idx_doi_tra_order']
+    (ma_nguoi_dung) [name: 'idx_doi_tra_user']
+  }
 }
 
 Table danh_gia_san_pham as "Đánh Giá Sản Phẩm (Liên kết Chi Tiết Đơn)" {
@@ -286,6 +313,10 @@ Table chi_tiet_nhap_kho as "Chi Tiết Nhập Kho & Kiểm Kê" {
   ton_truoc_bien_dong int [note: 'Tồn kho thực tế trước khi thực hiện phiếu']
   ton_sau_bien_dong int [note: 'Tồn kho thực tế sau khi thực hiện phiếu']
   don_gia_nhap decimal(12,2) [not null, default: 0, note: 'CHECK >= 0']
+
+  indexes {
+    (ma_phieu_nhap) [name: 'idx_chi_tiet_nhap_kho_phieu']
+  }
 
   Note: 'APPEND-ONLY AUDIT LOG: Trigger PostgreSQL (trg_immutable_chi_tiet_nhap_kho) chặn hoàn toàn UPDATE và DELETE vĩnh viễn.'
 }

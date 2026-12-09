@@ -1,16 +1,25 @@
+/**
+ * Tập hợp các hằng số nghiệp vụ dùng chung toàn hệ thống Nhựa Store.
+ * Bao gồm: vai trò người dùng, trạng thái tài khoản, hạng thành viên,
+ * trạng thái đơn hàng/thanh toán/Pre-order, phân loại ảnh sản phẩm,
+ * danh sách cấp độ Gunpla và các quy tắc giới hạn vận hành (RULES).
+ */
 module.exports = {
+  // Vai trò phân quyền người dùng trong hệ thống
   ROLES: {
     CUSTOMER: 'KHACH_HANG',
     STAFF: 'NHAN_VIEN',
     ADMIN: 'QUAN_TRI_VIEN',
   },
 
+  // Trạng thái vòng đời tài khoản người dùng
   ACCOUNT_STATUS: {
     UNVERIFIED: 'CHUA_XAC_THUC',
     ACTIVE: 'HOAT_DONG',
     LOCKED: 'TAM_KHOA',
   },
 
+  // Các hạng thành viên và ngưỡng tổng chi tiêu tích lũy tối thiểu (VNĐ)
   MEMBERSHIP_TIERS: {
     NEWBIE: { code: 'NEWBIE', minSpend: 0 },
     ME_NHUA: { code: 'ME_NHUA', minSpend: 3000000 },
@@ -18,11 +27,13 @@ module.exports = {
     TRUM_NHUA: { code: 'TRUM_NHUA', minSpend: 25000000 },
   },
 
+  // Phân loại đơn hàng: hàng có sẵn hoặc đặt trước (Pre-order)
   ORDER_TYPE: {
     IN_STOCK: 'IN_STOCK',
     PRE_ORDER: 'PRE_ORDER',
   },
 
+  // Các trạng thái chuẩn của đơn hàng xuyên suốt quy trình xử lý
   ORDER_STATUS: {
     PENDING_PAYMENT: 'CHO_THANH_TOAN',
     PENDING_CONFIRM: 'CHO_XAC_NHAN',
@@ -35,6 +46,7 @@ module.exports = {
     CANCELLED: 'DA_HUY',
   },
 
+  // Trạng thái thanh toán của đơn hàng
   PAYMENT_STATUS: {
     UNPAID: 'CHUA_THANH_TOAN',
     DEPOSITED: 'DA_COC',
@@ -42,12 +54,14 @@ module.exports = {
     REFUNDED: 'DA_HOAN_TIEN',
   },
 
+  // Tiến độ theo dõi lô hàng Pre-order từ hãng về kho
   PREORDER_PROGRESS: {
     ORDERED_FACTORY: 'DAT_NSX',
     IN_TRANSIT: 'VAN_CHUYEN',
     ARRIVED_WAREHOUSE: 'HANG_VE_KHO',
   },
 
+  // Phân loại hình ảnh hiển thị trong thư viện ảnh sản phẩm
   PRODUCT_IMAGE_TYPES: {
     BOX: 'ANH_HOP',          // Ảnh hộp (Box Art)
     MODEL: 'ANH_MO_HINH',    // Ảnh mô hình (4-5 hình)
@@ -71,6 +85,7 @@ module.exports = {
     'RE/100',
   ],
 
+  // Các tham số quy tắc nghiệp vụ (có thể ghi đè qua biến môi trường)
   RULES: {
     OTP_LENGTH: 6,
     OTP_EXPIRE_MINUTES: 5,

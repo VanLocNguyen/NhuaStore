@@ -8,7 +8,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          'vendor-network': ['axios', 'socket.io-client'],
+          'vendor-network': ['axios'],
           'vendor-icons': ['lucide-react'],
         },
       },

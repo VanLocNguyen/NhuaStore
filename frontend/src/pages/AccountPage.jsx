@@ -1,3 +1,13 @@
+/**
+ * @fileoverview Trang Quản lý Tài khoản Khách hàng (/tai-khoan) của Nhựa Store.
+ * Cung cấp 5 tab chức năng cá nhân:
+ * 1. Hồ sơ & Hạng thành viên (thẻ 4 hạng, sửa thông tin + OTP đổi SĐT, tải avatar, đổi mật khẩu).
+ * 2. Sổ địa chỉ giao hàng 2 cấp (thêm, sửa, xóa, đặt mặc định, mã Quận/Phường GHN).
+ * 3. Đơn hàng của tôi (lọc trạng thái, xem hành trình, thanh toán lại MoMo, tất toán Pre-order, hủy đơn, yêu cầu đổi trả 7 ngày).
+ * 4. Theo dõi phiếu yêu cầu đổi trả & bảo hành part lỗi.
+ * 5. Gửi đánh giá kèm ảnh thành phẩm cho các sản phẩm thuộc đơn đã hoàn thành.
+ */
+
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, MapPin, Package, RotateCcw, Star, Lock, Camera, Trash2, Upload, Pencil } from 'lucide-react';
@@ -16,6 +26,7 @@ import {
   MEMBERSHIP_TIERS,
 } from '../utils/format';
 
+/** Giá trị mặc định cho biểu mẫu thêm/sửa địa chỉ giao hàng 2 cấp. */
 const EMPTY_ADDR_FORM = {
   ten_nguoi_nhan: '',
   sdt_nguoi_nhan: '',
@@ -27,15 +38,23 @@ const EMPTY_ADDR_FORM = {
   la_dia_chi_mac_dinh: false,
 };
 
+/**
+ * Component trang Tài khoản khách hàng (/tai-khoan).
+ * Tự động chuyển hướng về trang đăng nhập nếu người dùng chưa xác thực.
+ *
+ * @returns {JSX.Element|null} Giao diện trang tài khoản cá nhân hoặc null khi chưa có thông tin user.
+ */
 export default function AccountPage() {
   const { user, isAuthenticated, refreshUser, clearLocalAuth } = useAuth();
   const { showToast } = useCart();
   const navigate = useNavigate();
 
+  // Trạng thái tab đang mở và trạng thái tải / khóa nút thao tác
   const [tab, setTab] = useState('profile'); // profile | addresses | orders | returns | reviews
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState('');
 
+  // Form hồ sơ cá nhân & xác thực OTP khi thay đổi số điện thoại
   const [profileForm, setProfileForm] = useState({
     ho: '',
     ten: '',
@@ -47,19 +66,23 @@ export default function AccountPage() {
   const [phoneOtpCode, setPhoneOtpCode] = useState('');
   const [phoneOtpSent, setPhoneOtpSent] = useState(false);
 
+  // Form đổi mật khẩu trực tiếp
   const [pwForm, setPwForm] = useState({ mat_khau_cu: '', mat_khau_moi: '', xac_nhan_mat_khau: '' });
 
+  // Dữ liệu & form quản lý sổ địa chỉ
   const [addresses, setAddresses] = useState([]);
   const [showAddrForm, setShowAddrForm] = useState(false);
   const [editingAddrId, setEditingAddrId] = useState(null);
   const [addrForm, setAddrForm] = useState(EMPTY_ADDR_FORM);
 
+  // Dữ liệu đơn hàng, bộ lọc, hành trình mở rộng và modal hủy đơn
   const [orders, setOrders] = useState([]);
   const [orderFilter, setOrderFilter] = useState('ALL');
   const [expandedOrder, setExpandedOrder] = useState('');
   const [cancelTargetOrder, setCancelTargetOrder] = useState(null);
   const [cancelReason, setCancelReason] = useState('Thay đổi nhu cầu mua hàng');
 
+  // Dữ liệu yêu cầu đổi trả và modal gửi hồ sơ kèm video/ảnh
   const [returns, setReturns] = useState([]);
   const [returnTargetOrder, setReturnTargetOrder] = useState(null);
   const [returnForm, setReturnForm] = useState({
@@ -71,9 +94,14 @@ export default function AccountPage() {
   const [returnVideoFile, setReturnVideoFile] = useState(null);
   const [returnImageFiles, setReturnImageFiles] = useState([]);
 
+  // Danh sách sản phẩm đủ điều kiện đánh giá & bản nháp nội dung đánh giá theo từng chi tiết đơn
   const [eligibleReviews, setEligibleReviews] = useState([]);
   const [reviewDrafts, setReviewDrafts] = useState({});
 
+  /**
+   * Tải đồng thời toàn bộ dữ liệu cá nhân: sổ địa chỉ, danh sách đơn hàng,
+   * phiếu đổi trả và danh sách sản phẩm chờ đánh giá.
+   */
   const loadAll = async () => {
     setLoading(true);
     try {
@@ -92,6 +120,10 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Kiểm tra phiên đăng nhập: nếu chưa đăng nhập thì chuyển hướng sang trang đăng nhập,
+   * ngược lại tải dữ liệu tài khoản của người dùng hiện tại.
+   */
   useEffect(() => {
     if (!isAuthenticated) {
       navigate('/dang-nhap?redirect=/tai-khoan');
@@ -100,6 +132,10 @@ export default function AccountPage() {
     loadAll();
   }, [isAuthenticated, user?.ma_nguoi_dung]);
 
+  /**
+   * Đồng bộ dữ liệu `user` từ AuthContext sang form hồ sơ cá nhân.
+   * Tự tách `ho_ten` đầy đủ thành `ho` (họ + tên đệm) và `ten` (tên chính).
+   */
   useEffect(() => {
     if (!user) return;
     const fullParts = String(user.ho_ten || '').trim().split(/\s+/).filter(Boolean);
@@ -118,16 +154,23 @@ export default function AccountPage() {
 
   if (!user) return null;
 
+  // Tính toán tiến độ lên hạng thành viên tiếp theo dựa trên tổng chi tiêu
   const totalSpend = Number(user.tong_chi_tieu || 0);
   const currentTierIdx = MEMBERSHIP_TIERS.findIndex((t) => t.code === user.hang_thanh_vien);
   const nextTier = MEMBERSHIP_TIERS[Math.min(MEMBERSHIP_TIERS.length - 1, Math.max(0, currentTierIdx) + 1)];
   const progressPct =
     nextTier.minSpend > 0 ? Math.min(100, Math.round((totalSpend / nextTier.minSpend) * 100)) : 100;
 
+  // Kiểm tra xem người dùng có sửa số điện thoại so với SĐT đang lưu hay không (để bật ô nhập OTP)
   const currentSavedPhone = String(user.so_dien_thoai || '').trim();
   const normalizedDraftPhone = String(profileForm.so_dien_thoai || '').trim();
   const isPhoneChanged = normalizedDraftPhone !== currentSavedPhone;
 
+  /**
+   * Tải ảnh đại diện người dùng chọn lên server và gán URL vào bản nháp hồ sơ (chưa lưu vào DB cho tới khi bấm Lưu).
+   *
+   * @param {React.ChangeEvent<HTMLInputElement>} e - Sự kiện chọn tệp từ input file.
+   */
   const handleAvatarUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -153,6 +196,9 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Gửi yêu cầu phát hành mã OTP 6 số (loại DOI_THONG_TIN) về Email người dùng để xác thực đổi số điện thoại.
+   */
   const handleRequestPhoneOtp = async () => {
     setBusyKey('phone-otp');
     try {
@@ -166,6 +212,12 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Lưu cập nhật thông tin hồ sơ cá nhân lên backend.
+   * Nếu có thay đổi số điện thoại thì bắt buộc phải đính kèm mã OTP 6 số hợp lệ.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form hồ sơ.
+   */
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     const ho_ten = [profileForm.ho.trim(), profileForm.ten.trim()].filter(Boolean).join(' ');
@@ -187,6 +239,7 @@ export default function AccountPage() {
         ngay_sinh: profileForm.ngay_sinh || null,
         anh_dai_dien: profileForm.anh_dai_dien,
       };
+      // Chỉ gửi trường so_dien_thoai và otp_code khi số điện thoại thực sự thay đổi
       if (isPhoneChanged) {
         payload.so_dien_thoai = normalizedDraftPhone || null;
         payload.otp_code = phoneOtpCode.trim();
@@ -203,6 +256,12 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Xử lý đổi mật khẩu tài khoản.
+   * Sau khi đổi thành công sẽ xóa phiên đăng nhập hiện tại để buộc người dùng đăng nhập lại bằng mật khẩu mới.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form đổi mật khẩu.
+   */
   const handleChangePassword = async (e) => {
     e.preventDefault();
     if (pwForm.mat_khau_moi.length < 6) {
@@ -231,12 +290,20 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Mở form thêm địa chỉ giao hàng mới với các trường rỗng mặc định.
+   */
   const openAddAddress = () => {
     setEditingAddrId(null);
     setAddrForm(EMPTY_ADDR_FORM);
     setShowAddrForm(true);
   };
 
+  /**
+   * Nạp thông tin một địa chỉ có sẵn vào form để chỉnh sửa.
+   *
+   * @param {object} a - Đối tượng địa chỉ cần sửa.
+   */
   const openEditAddress = (a) => {
     setEditingAddrId(a.ma_dia_chi);
     setAddrForm({
@@ -252,6 +319,12 @@ export default function AccountPage() {
     setShowAddrForm(true);
   };
 
+  /**
+   * Lưu địa chỉ giao hàng mới hoặc cập nhật địa chỉ đang chỉnh sửa.
+   * Chuẩn hóa mã Quận/Phường GHN (tùy chọn) trước khi gửi lên backend.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form địa chỉ.
+   */
   const handleSaveAddress = async (e) => {
     e.preventDefault();
     setBusyKey('save-addr');
@@ -279,6 +352,11 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Đặt một địa chỉ trong sổ địa chỉ làm địa chỉ giao hàng mặc định.
+   *
+   * @param {string} id - Mã địa chỉ cần đặt mặc định.
+   */
   const handleSetDefaultAddr = async (id) => {
     setBusyKey(`def-${id}`);
     try {
@@ -292,6 +370,11 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Xóa địa chỉ khỏi sổ địa chỉ sau khi xác nhận với người dùng.
+   *
+   * @param {string} id - Mã địa chỉ cần xóa.
+   */
   const handleDeleteAddr = async (id) => {
     if (!window.confirm('Bạn có chắc muốn xóa địa chỉ này khỏi sổ địa chỉ?')) return;
     setBusyKey(`del-${id}`);
@@ -306,6 +389,12 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Xác nhận hủy đơn hàng đang chọn trong modal, kèm lý do hủy.
+   * Backend sẽ tự hoàn tồn kho khả dụng / slot Pre-order và hoàn lượt mã giảm giá.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form modal hủy đơn.
+   */
   const handleConfirmCancelOrder = async (e) => {
     e.preventDefault();
     if (!cancelTargetOrder) return;
@@ -324,6 +413,12 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Mở đường dẫn cổng thanh toán MoMo ở tab mới (hoặc chuyển hướng trực tiếp nếu trình duyệt chặn pop-up).
+   *
+   * @param {string|undefined} url - Đường dẫn thanh toán MoMo trả về từ backend.
+   * @param {string} successMsg - Thông báo toast hiển thị khi mở thành công.
+   */
   const openPaymentUrl = (url, successMsg) => {
     if (!url) {
       showToast('Không nhận được đường dẫn thanh toán MoMo. Vui lòng thử lại hoặc liên hệ CSKH.');
@@ -337,6 +432,11 @@ export default function AccountPage() {
     showToast(successMsg);
   };
 
+  /**
+   * Tạo lại link thanh toán MoMo cho đơn hàng đang ở trạng thái CHO_THANH_TOAN.
+   *
+   * @param {string} orderId - Mã đơn hàng cần thanh toán lại.
+   */
   const handleRetryPayment = async (orderId) => {
     setBusyKey(`retry-${orderId}`);
     try {
@@ -349,6 +449,11 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Khởi tạo giao dịch MoMo để tất toán phần tiền còn lại cho đơn Pre-order đang ở trạng thái CHO_TAT_TOAN.
+   *
+   * @param {string} orderId - Mã đơn hàng Pre-order cần tất toán.
+   */
   const handleSettleOrder = async (orderId) => {
     setBusyKey(`settle-${orderId}`);
     try {
@@ -361,9 +466,16 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Gửi hồ sơ yêu cầu đổi trả / bảo hành part lỗi (hỗ trợ tải tệp trực tiếp hoặc dán link dự phòng).
+   * Bắt buộc có cả Video Unboxing và tối thiểu 1 ảnh part lỗi (tối đa 3 ảnh).
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form modal đổi trả.
+   */
   const handleSubmitReturn = async (e) => {
     e.preventDefault();
     if (!returnTargetOrder) return;
+    // Kiểm tra bằng chứng bắt buộc trước khi đóng gói FormData
     if (!returnVideoFile && !returnForm.link_video_unboxing.trim()) {
       showToast('Bắt buộc tải lên tệp Video Unboxing hoặc nhập link Video Unboxing');
       return;
@@ -374,6 +486,7 @@ export default function AccountPage() {
     }
     setBusyKey('submit-return');
     try {
+      // Đóng gói multipart/form-data ưu tiên tệp tải lên, fallback sang URL nếu khách dán link
       const fd = new FormData();
       fd.append('ly_do_doi_tra', returnForm.ly_do_doi_tra);
       fd.append('nguyen_vong', returnForm.nguyen_vong);
@@ -389,6 +502,7 @@ export default function AccountPage() {
       await api.post(`/orders/${returnTargetOrder.ma_don_hang}/returns`, fd, {
         timeout: 60000,
       });
+      // Đóng modal, làm sạch dữ liệu form và chuyển sang tab Yêu cầu đổi trả để khách theo dõi
       setReturnTargetOrder(null);
       setReturnVideoFile(null);
       setReturnImageFiles([]);
@@ -408,6 +522,12 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Tải ảnh thành phẩm mô hình đã lắp lên server và gắn vào bản nháp đánh giá của chi tiết đơn hàng tương ứng.
+   *
+   * @param {string} ctdhId - Mã chi tiết đơn hàng đang viết đánh giá.
+   * @param {File|undefined} file - Tệp hình ảnh người dùng chọn.
+   */
   const handleUploadReviewImage = async (ctdhId, file) => {
     if (!file) return;
     setBusyKey(`rev-img-${ctdhId}`);
@@ -430,6 +550,11 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Gửi đánh giá sản phẩm (số sao, nhận xét và ảnh thành phẩm tùy chọn) cho một chi tiết đơn đã hoàn thành.
+   *
+   * @param {string} ctdhId - Mã chi tiết đơn hàng được đánh giá.
+   */
   const handleSubmitReview = async (ctdhId) => {
     const draft = reviewDrafts[ctdhId] || { so_sao: 5, noi_dung_nhan_xet: '', link_anh_thanh_pham: '' };
     setBusyKey(`rev-${ctdhId}`);
@@ -449,6 +574,13 @@ export default function AccountPage() {
     }
   };
 
+  /**
+   * Kiểm tra một đơn hàng có đủ điều kiện tạo phiếu yêu cầu đổi trả hay không:
+   * phải ở trạng thái HOAN_THANH, trong vòng 7 ngày kể từ ngày hoàn thành và chưa có phiếu đổi trả nào đang mở.
+   *
+   * @param {object} order - Đối tượng đơn hàng cần kiểm tra.
+   * @returns {boolean} True nếu được phép gửi yêu cầu đổi trả.
+   */
   const canRequestReturn = (order) => {
     if (order.trang_thai_don_hang !== 'HOAN_THANH') return false;
     const completedAt = new Date(order.ngay_hoan_thanh || order.ngay_cap_nhat);
@@ -460,10 +592,12 @@ export default function AccountPage() {
     return !hasActiveReturn;
   };
 
+  // Danh sách đơn hàng sau khi áp dụng bộ lọc trạng thái
   const filteredOrders = orders.filter(
     (o) => orderFilter === 'ALL' || o.trang_thai_don_hang === orderFilter
   );
 
+  // Cấu hình 5 tab điều hướng bên trái trang tài khoản
   const tabs = [
     { key: 'profile', label: 'Hồ sơ & Hạng thành viên', icon: User },
     { key: 'addresses', label: `Sổ địa chỉ (${addresses.length})`, icon: MapPin },
@@ -475,7 +609,7 @@ export default function AccountPage() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-        {/* Left Sidebar */}
+        {/* Thanh điều hướng bên trái (thông tin tóm tắt + menu 5 tab) */}
         <aside className="rounded-lg border border-neutral-200 bg-white p-4 lg:col-span-3">
           <div className="flex items-center gap-3 border-b border-neutral-200 pb-3.5">
             {user.anh_dai_dien ? (
@@ -523,11 +657,12 @@ export default function AccountPage() {
           </nav>
         </aside>
 
-        {/* Right Panel */}
+        {/* Khu vực hiển thị nội dung chính theo tab */}
         <section className="min-w-0 lg:col-span-9">
+          {/* Tab 1: Hồ sơ cá nhân, thẻ thành viên & đổi mật khẩu */}
           {tab === 'profile' && (
             <div className="space-y-5">
-              {/* 4-Tier Member Card */}
+              {/* Thẻ thành viên 4 hạng & thanh tiến độ chi tiêu */}
               <div className="rounded-lg border border-neutral-800 bg-brand-navy p-5 text-white">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -809,6 +944,7 @@ export default function AccountPage() {
             </div>
           )}
 
+          {/* Tab 2: Sổ địa chỉ giao hàng 2 cấp */}
           {tab === 'addresses' && (
             <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
@@ -966,6 +1102,7 @@ export default function AccountPage() {
             </div>
           )}
 
+          {/* Tab 3: Danh sách đơn hàng & các thao tác theo trạng thái */}
           {tab === 'orders' && (
             <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5">
               <div className="border-b border-neutral-200 pb-3">
@@ -1156,6 +1293,7 @@ export default function AccountPage() {
             </div>
           )}
 
+          {/* Tab 4: Danh sách phiếu yêu cầu đổi trả & bảo hành */}
           {tab === 'returns' && (
             <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 text-xs">
               <h2 className="border-b border-neutral-200 pb-2 text-sm font-black uppercase text-brand-navy">
@@ -1182,7 +1320,12 @@ export default function AccountPage() {
                         Nguyện vọng: <strong>{RETURN_WISH_LABELS[r.nguyen_vong] || r.nguyen_vong}</strong>
                       </div>
                       <div>
-                        Kiểm định: <strong className="font-mono">{r.ket_qua_kiem_dinh || 'Đang chờ Staff kiểm định'}</strong>
+                        Kiểm định:{' '}
+                        <strong className="font-mono">
+                          {!r.ket_qua_kiem_dinh || r.ket_qua_kiem_dinh === 'CHO_KIEM_TRA'
+                            ? 'Đang chờ Staff kiểm định'
+                            : r.ket_qua_kiem_dinh}
+                        </strong>
                       </div>
                       <div>
                         Số tiền hoàn: <strong className="font-mono text-red-600">{formatVnd(r.so_tien_hoan)}</strong>
@@ -1220,6 +1363,7 @@ export default function AccountPage() {
             </div>
           )}
 
+          {/* Tab 5: Danh sách sản phẩm đủ điều kiện đánh giá */}
           {tab === 'reviews' && (
             <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 text-xs">
               <div className="border-b border-neutral-200 pb-2">
@@ -1325,7 +1469,7 @@ export default function AccountPage() {
         </section>
       </div>
 
-      {/* Cancel Order Confirmation Modal */}
+      {/* Modal xác nhận hủy đơn hàng */}
       {cancelTargetOrder && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
@@ -1370,7 +1514,7 @@ export default function AccountPage() {
         </div>
       )}
 
-      {/* Return Request Modal (supports File Upload + URL Fallback) */}
+      {/* Modal tạo yêu cầu đổi trả (hỗ trợ tải tệp trực tiếp hoặc dán URL) */}
       {returnTargetOrder && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"

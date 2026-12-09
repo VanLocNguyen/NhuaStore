@@ -1,3 +1,10 @@
+/**
+ * @file ProductCard.jsx
+ * @description Thẻ hiển thị sản phẩm mô hình dùng trên trang chủ, danh sách yêu thích và gợi ý liên quan.
+ * Hiển thị ảnh, nhãn trạng thái (Hết hàng / Flash Sale / Pre-Order / Có sẵn), cấp độ Grade,
+ * giá bán hiện hành, tồn kho/tiền cọc cùng các nút thao tác: Yêu thích, Mua ngay/Đặt cọc, Thêm giỏ, So sánh.
+ */
+
 import { Link } from 'react-router-dom';
 import { ShoppingCart, Zap, Clock, Scale, Heart } from 'lucide-react';
 import { formatVnd, getEffectivePrice, getPreOrderDeposit, handleImgError, resolveAssetUrl } from '../utils/format';
@@ -7,6 +14,16 @@ import { formatVnd, getEffectivePrice, getPreOrderDeposit, handleImgError, resol
  * - Góc trên phải: Trái tim Yêu thích
  * - Hàng nút chính: Mua ngay / Đặt cọc ngay
  * - Hàng nút phụ: Thêm giỏ + So sánh
+ *
+ * @param {Object} props - Props truyền vào thẻ sản phẩm.
+ * @param {Object} props.product - Dữ liệu chi tiết sản phẩm cần hiển thị.
+ * @param {Function} [props.onAddToCart] - Callback khi bấm "Thêm giỏ".
+ * @param {Function} [props.onQuickBuy] - Callback khi bấm "Mua ngay" hoặc "Đặt cọc ngay".
+ * @param {boolean} [props.isCompared] - Đánh dấu sản phẩm có đang nằm trong danh sách so sánh không.
+ * @param {Function} [props.onToggleCompare] - Callback bật/tắt sản phẩm trong danh sách so sánh.
+ * @param {boolean} [props.isWishlisted] - Đánh dấu sản phẩm có đang trong Yêu thích không.
+ * @param {Function} [props.onToggleWishlist] - Callback bật/tắt trạng thái Yêu thích.
+ * @returns {JSX.Element} Thẻ sản phẩm hoàn chỉnh.
  */
 export default function ProductCard({
   product,
@@ -17,15 +34,22 @@ export default function ProductCard({
   isWishlisted,
   onToggleWishlist,
 }) {
+  // Xác định trạng thái kinh doanh của sản phẩm (Pre-Order, Flash Sale, Hết hàng/Hết slot)
   const isPreOrder = Boolean(product.la_pre_order || product.trang_thai_hang === 'PRE_ORDER');
   const isFlashSale = Boolean(product.dang_flash_sale);
   const isOutOfStock = isPreOrder
     ? Number(product.so_slot_pre_order || 0) <= 0
     : product.trang_thai_hang === 'HET_HANG' || Number(product.so_luong_kha_dung || 0) <= 0;
 
+  // Tính giá hiệu lực hiện tại và kiểm tra xem có đang giảm so với giá niêm yết hay không
   const displayPrice = getEffectivePrice(product);
   const hasDiscount = Number(displayPrice) < Number(product.gia_niem_yet);
 
+  /**
+   * Render nhãn (badge) trạng thái chính ở góc trên trái ảnh theo thứ tự ưu tiên:
+   * Hết hàng > Flash Sale > Pre-Order > Có sẵn.
+   * @returns {JSX.Element} Badge trạng thái sản phẩm.
+   */
   const renderBadge = () => {
     if (isOutOfStock) {
       return (

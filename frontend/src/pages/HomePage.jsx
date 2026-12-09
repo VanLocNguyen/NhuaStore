@@ -1,3 +1,12 @@
+/**
+ * @file HomePage.jsx
+ * @description Trang chủ & Danh mục sản phẩm chính của cửa hàng Nhựa Store.
+ * Bao gồm banner sản phẩm nổi bật (spotlight) + bảng tin kho/Pre-order,
+ * thanh lọc đa tiêu chí đồng bộ URL query params (danh mục 2 cấp, Flash Sale, trạng thái hàng,
+ * khoảng giá, cấp độ Grade, tỉ lệ Scale, thương hiệu), danh sách sản phẩm chế độ Lưới / Bảng Spec
+ * có phân trang, khối mã giảm giá khả dụng và tin tức hobby mới nhất.
+ */
+
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { LayoutGrid, List, Heart, Scale, Copy } from 'lucide-react';
@@ -7,6 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import ProductCard from '../components/ProductCard';
 import { formatVnd, formatDate, getEffectivePrice, handleImgError, resolveAssetUrl } from '../utils/format';
 
+// Danh sách các khoảng giá cố định cho bộ lọc nhanh bên trái
 const PRICE_RANGES = [
   { label: 'Tất cả mức giá', min: '', max: '' },
   { label: 'Dưới 400.000đ', min: '', max: '400000' },
@@ -18,10 +28,18 @@ const PRICE_RANGES = [
 
 // Chỉ áp dụng các dòng cấp độ (Grade) cho sản phẩm Gundam thuộc thương hiệu Bandai Spirits
 const QUICK_GRADES = ['SD', 'EG', 'HG', 'HGUC', 'RG', 'MG', 'MG Ver.Ka', 'MGEX', 'PG', 'PG Unleashed', 'FM', 'RE/100'];
+// Danh sách tỉ lệ (Scale) phổ biến của các dòng mô hình lắp ráp
 const QUICK_SCALES = ['1/144', '1/100', '1/72', '1/60', '1/12', 'Non-scale'];
 
+/**
+ * Component Trang chủ cửa hàng Nhựa Store.
+ * Đồng bộ toàn bộ bộ lọc, sắp xếp và số trang qua `URLSearchParams` để hỗ trợ chia sẻ link và nút Back trình duyệt.
+ *
+ * @returns {JSX.Element} Giao diện trang chủ & danh mục sản phẩm.
+ */
 export default function HomePage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  // State dữ liệu sản phẩm, phân trang, dữ liệu danh mục phụ trợ và trạng thái giao diện
   const [products, setProducts] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 12, total: 0 });
   const [categories, setCategories] = useState([]);
@@ -45,6 +63,7 @@ export default function HomePage() {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
+  // Đọc các tham số lọc, tìm kiếm, sắp xếp và phân trang từ URL query string
   const q = searchParams.get('q') || '';
   const danh_muc = searchParams.get('danh_muc') || '';
   const thuong_hieu = searchParams.get('thuong_hieu') || '';
@@ -57,6 +76,12 @@ export default function HomePage() {
   const sort = searchParams.get('sort') || 'newest';
   const page = Number(searchParams.get('page') || 1);
 
+  /**
+   * Cập nhật một hoặc nhiều tham số lọc/sắp xếp trên URL query string.
+   * Tự động xóa tham số có giá trị rỗng và reset về trang 1 nếu không cập nhật riêng `page`.
+   *
+   * @param {Record<string, string | number | null | undefined>} updates - Các cặp key/value cần cập nhật.
+   */
   const updateParam = (updates) => {
     const next = new URLSearchParams(searchParams);
     Object.entries(updates).forEach(([k, v]) => {
@@ -67,6 +92,7 @@ export default function HomePage() {
     setSearchParams(next);
   };
 
+  // Tải một lần dữ liệu danh mục, thương hiệu, mã giảm giá và 3 bài viết tin tức mới nhất
   useEffect(() => {
     Promise.all([
       api.get('/catalog/categories').catch(() => ({ data: { data: [] } })),
@@ -76,6 +102,7 @@ export default function HomePage() {
     ]).then(([catRes, brRes, cpRes, artRes]) => {
       const cats = catRes.data?.data || [];
       setAllCategories(cats);
+      // Lấy các danh mục cấp 1 nằm trực tiếp dưới danh mục gốc (nếu có)
       const root = cats.find((c) => !c.ma_danh_muc_cha);
       const primaryCats = root ? cats.filter((c) => c.ma_danh_muc_cha === root.ma_danh_muc) : cats;
       setCategories(primaryCats.length ? primaryCats : cats);
@@ -85,6 +112,7 @@ export default function HomePage() {
     });
   }, []);
 
+  // Gọi API lấy danh sách sản phẩm theo bộ lọc, sắp xếp và phân trang mỗi khi URL query thay đổi
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -119,11 +147,18 @@ export default function HomePage() {
         if (active) setLoading(false);
       });
 
+    // Hủy cập nhật state nếu effect chạy lại hoặc component unmount
     return () => {
       active = false;
     };
   }, [q, danh_muc, thuong_hieu, grade, ti_le, trang_thai, flash_sale, gia_tu, gia_den, sort, page]);
 
+  /**
+   * Đặt nhanh 1 sản phẩm vào phiên Mua ngay (`BUY_NOW`) và điều hướng tới trang thanh toán.
+   * Nếu chưa đăng nhập thì chuyển sang `/dang-nhap` kèm đường dẫn quay lại checkout.
+   *
+   * @param {Object} product - Đối tượng sản phẩm được chọn mua nhanh.
+   */
   const handleQuickBuy = (product) => {
     setBuyNowItem({ ...product, so_luong: 1 });
     if (!isAuthenticated) {
@@ -133,6 +168,7 @@ export default function HomePage() {
     navigate('/checkout?mode=buy-now');
   };
 
+  // Lấy sản phẩm đầu tiên làm banner nổi bật (spotlight) khi người dùng chưa bật bộ lọc
   const spotlight = products[0];
   const spotlightPrice = spotlight ? getEffectivePrice(spotlight) : 0;
   const spotlightOutOfStock = spotlight
@@ -145,7 +181,7 @@ export default function HomePage() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-      {/* Top Editorial Banner + Pre-order / Store Bulletin */}
+      {/* Banner sản phẩm nổi bật & bảng tin kho/Pre-order (chỉ hiện khi không có bộ lọc) */}
       {!hasFilters && (
         <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="rounded-lg border border-neutral-200 bg-white p-5 sm:p-6 lg:col-span-8">
@@ -225,7 +261,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Right Japanese Hobby Bulletin */}
+          {/* Cột phải: Bảng tin kho hàng & sự kiện Hobby */}
           <div className="flex flex-col justify-between rounded-lg border border-neutral-200 bg-white p-4 lg:col-span-4">
             <div>
               <div className="flex items-center justify-between border-b border-neutral-200 pb-2.5">
@@ -264,9 +300,9 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* 2-Column Catalog Section (Left Sidebar Filters + Right Product Catalog) */}
+      {/* Khu vực danh mục 2 cột: Thanh lọc bên trái + Danh sách sản phẩm bên phải */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-        {/* Left Filter Sidebar */}
+        {/* Thanh lọc sản phẩm & mã giảm giá */}
         <aside className="space-y-4 lg:col-span-3">
           <div className="rounded-lg border border-neutral-200 bg-white p-4">
             <div className="flex items-center justify-between border-b border-neutral-200 pb-2.5">
@@ -340,7 +376,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Flash Sale Filter */}
+            {/* Bộ lọc Flash Sale */}
             <div className="mt-4 border-t border-neutral-200 pt-3.5">
               <label className="flex cursor-pointer items-center justify-between rounded border border-red-200 bg-red-50/70 px-2.5 py-2 text-xs font-bold text-red-700">
                 <span>⚡ Chỉ hiện Flash Sale</span>
@@ -473,7 +509,7 @@ export default function HomePage() {
             )}
           </div>
 
-          {/* Coupons from DB */}
+          {/* Danh sách mã giảm giá lấy từ cơ sở dữ liệu */}
           {coupons.length > 0 && (
             <div className="space-y-2.5 rounded-lg border border-neutral-200 bg-white p-4">
               <div className="text-xs font-black uppercase tracking-wider text-brand-navy">
@@ -513,10 +549,10 @@ export default function HomePage() {
           )}
         </aside>
 
-        {/* Right Main Catalog */}
+        {/* Cột phải: Thanh công cụ sắp xếp, lưới/bảng sản phẩm và phân trang */}
         <div className="lg:col-span-9">
           <div className="rounded-lg border border-neutral-200 bg-white p-4 sm:p-5">
-            {/* Toolbar */}
+            {/* Thanh công cụ kết quả, sắp xếp và chuyển đổi chế độ hiển thị */}
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
               <div className="text-xs font-bold text-neutral-700">
                 {q && <span className="mr-2 text-brand-orange">Kết quả cho &ldquo;{q}&rdquo; •</span>}
@@ -603,7 +639,7 @@ export default function HomePage() {
                 ))}
               </div>
             ) : (
-              /* Compact Japanese Spec Table View */
+              /* Chế độ xem dạng bảng thông số kỹ thuật gọn kiểu Nhật (Spec Table) */
               <div className="overflow-x-auto rounded-md border border-neutral-200">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead className="border-b border-neutral-200 bg-neutral-100 text-neutral-700">
@@ -716,7 +752,7 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* Pagination */}
+            {/* Thanh điều hướng phân trang */}
             {totalPages > 1 && (
               <div className="mt-6 flex items-center justify-center gap-1.5 border-t border-neutral-200 pt-4">
                 <button
@@ -744,7 +780,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Latest Hobby Articles */}
+      {/* Khối bài viết tin tức, sự kiện & hướng dẫn lắp ráp mới nhất */}
       {articles.length > 0 && (
         <section className="rounded-lg border border-neutral-200 bg-white p-5">
           <div className="mb-4 flex items-center justify-between border-b border-neutral-200 pb-2.5">

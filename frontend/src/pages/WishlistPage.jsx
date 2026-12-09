@@ -1,3 +1,10 @@
+/**
+ * @file WishlistPage.jsx
+ * @description Trang danh sách Sản phẩm yêu thích (`/yeu-thich`).
+ * Hỗ trợ lọc theo trạng thái (Tất cả / Có sẵn / Pre-order), mua nhanh từng sản phẩm
+ * và thêm hàng loạt toàn bộ sản phẩm có sẵn vào giỏ hàng.
+ */
+
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Heart } from 'lucide-react';
@@ -5,6 +12,10 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import ProductCard from '../components/ProductCard';
 
+/**
+ * Component trang quản lý danh sách sản phẩm yêu thích của người dùng.
+ * @returns {JSX.Element} Bộ lọc trạng thái, nút thêm nhanh hàng loạt và lưới `ProductCard`.
+ */
 export default function WishlistPage() {
   const {
     wishlistItems,
@@ -20,6 +31,7 @@ export default function WishlistPage() {
   const navigate = useNavigate();
   const [filter, setFilter] = useState('ALL');
 
+  // Lọc danh sách yêu thích theo tab trạng thái người dùng đang chọn
   const filtered = wishlistItems.filter((p) => {
     const isPre = Boolean(p.la_pre_order || p.trang_thai_hang === 'PRE_ORDER');
     if (filter === 'CO_SAN') return !isPre && p.trang_thai_hang !== 'HET_HANG' && Number(p.so_luong_kha_dung || 0) > 0;
@@ -27,6 +39,11 @@ export default function WishlistPage() {
     return true;
   });
 
+  /**
+   * Lưu sản phẩm vào chế độ "Mua ngay" (số lượng 1) và chuyển sang trang Checkout
+   * (hoặc chuyển tới trang Đăng nhập kèm redirect nếu chưa đăng nhập).
+   * @param {Object} product - Sản phẩm cần mua ngay / đặt cọc ngay.
+   */
   const handleQuickBuy = (product) => {
     setBuyNowItem({ ...product, so_luong: 1 });
     if (!isAuthenticated) {
@@ -36,6 +53,10 @@ export default function WishlistPage() {
     navigate('/checkout?mode=buy-now');
   };
 
+  /**
+   * Duyệt và thêm lần lượt tất cả sản phẩm có sẵn (không phải Pre-order và còn tồn kho)
+   * trong danh sách yêu thích vào giỏ hàng.
+   */
   const addAllInStock = async () => {
     const inStock = wishlistItems.filter(
       (p) => !p.la_pre_order && p.trang_thai_hang !== 'PRE_ORDER' && Number(p.so_luong_kha_dung || 0) > 0

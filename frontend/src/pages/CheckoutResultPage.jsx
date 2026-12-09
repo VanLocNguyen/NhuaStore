@@ -1,3 +1,10 @@
+/**
+ * @file CheckoutResultPage.jsx
+ * @description Trang hiển thị kết quả trả về sau khi khách hàng hoàn tất hoặc hủy thanh toán qua cổng MoMo (`/checkout/result`).
+ * Đọc các query params từ MoMo (`resultCode`, `orderId`, `amount`, `transId`, `message`),
+ * phân loại trạng thái (thành công / đang chờ đối soát / thất bại) và đồng bộ lại giỏ hàng từ server.
+ */
+
 import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, XCircle, Clock } from 'lucide-react';
@@ -5,22 +12,30 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { formatVnd } from '../utils/format';
 
+/**
+ * Component trang kết quả thanh toán MoMo (áp dụng cho cả thanh toán đơn mới, thanh toán lại và tất toán Pre-order).
+ * @returns {JSX.Element} Tóm tắt kết quả giao dịch và nút điều hướng sang danh sách đơn hàng hoặc trang chủ.
+ */
 export default function CheckoutResultPage() {
   const [searchParams] = useSearchParams();
   const { isAuthenticated } = useAuth();
   const { fetchServerCart, setBuyNowItem } = useCart();
 
+  // Đọc các tham số callback do cổng thanh toán MoMo gắn trên URL
   const resultCode = searchParams.get('resultCode');
   const orderId = searchParams.get('orderId') || '';
   const amount = searchParams.get('amount');
   const transId = searchParams.get('transId') || '';
   const message = searchParams.get('message') || '';
 
+  // Phân tích kết quả giao dịch: `0` là thành công, `1000`/`7000`/rỗng là đang chờ xử lý, còn lại là thất bại
   const isSuccess = resultCode === '0';
   const isPending = resultCode === null || resultCode === '' || resultCode === '1000' || resultCode === '7000';
+  // Nhận diện giao dịch tất toán Pre-order và loại bỏ hậu tố `-SETTLE` / `-RETRY` để hiển thị mã đơn gốc
   const isSettle = /-SETTLE(?:-\d+)?$/.test(orderId);
   const displayOrderCode = orderId.replace(/-(?:SETTLE|RETRY)(?:-\d+)?$/, '');
 
+  // Xóa trạng thái "Mua ngay" và làm mới giỏ hàng server sau khi quay về từ cổng thanh toán
   useEffect(() => {
     setBuyNowItem(null);
     if (isAuthenticated) {
@@ -31,6 +46,7 @@ export default function CheckoutResultPage() {
   return (
     <main className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
       <div className="space-y-5 rounded-lg border border-neutral-200 bg-white p-6 sm:p-8">
+        {/* Biểu tượng và thông điệp trạng thái giao dịch */}
         <div className="flex items-start gap-4 border-b border-neutral-200 pb-5">
           {isSuccess ? (
             <CheckCircle2 className="h-10 w-10 shrink-0 text-emerald-600" />
@@ -70,6 +86,7 @@ export default function CheckoutResultPage() {
           </div>
         </div>
 
+        {/* Khối thông tin đối chiếu giao dịch (mã đơn, mã MoMo, số tiền, mã phản hồi) */}
         <div className="space-y-2 rounded-md border border-neutral-200 bg-neutral-50 p-4 text-xs">
           {displayOrderCode && (
             <div className="flex justify-between">

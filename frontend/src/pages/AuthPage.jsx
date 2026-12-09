@@ -1,9 +1,24 @@
+/**
+ * @file AuthPage.jsx
+ * @description Trang xác thực tài khoản người dùng Nhựa Store.
+ * Hỗ trợ đầy đủ 5 luồng trạng thái: Đăng nhập (login), Đăng ký (register),
+ * Xác thực OTP 6 số kích hoạt tài khoản (otp), Quên mật khẩu (forgot),
+ * và Đặt lại mật khẩu mới bằng OTP (reset). Tự động gộp giỏ hàng khách khi đăng nhập.
+ */
+
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 
+/**
+ * Component trang Đăng nhập / Đăng ký / Xác thực OTP / Khôi phục mật khẩu.
+ * Đồng bộ chế độ hiển thị với đường dẫn URL (`/dang-nhap`, `/dang-ky`) và chuyển hướng
+ * về tham số `redirect` sau khi đăng nhập thành công.
+ *
+ * @returns {JSX.Element} Giao diện cổng thành viên Nhựa Store.
+ */
 export default function AuthPage() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -12,6 +27,7 @@ export default function AuthPage() {
   const { login, isAuthenticated } = useAuth();
   const { cartItems, showToast } = useCart();
 
+  // State quản lý chế độ màn hình, dữ liệu các form, 6 ô mã OTP và trạng thái gửi request
   const [mode, setMode] = useState(location.pathname === '/dang-ky' ? 'register' : 'login'); // 'login' | 'register' | 'otp' | 'forgot' | 'reset'
   const [loginForm, setLoginForm] = useState({ email: '', mat_khau: '' });
   const [regForm, setRegForm] = useState({ ho_ten: '', email: '', so_dien_thoai: '', mat_khau: '' });
@@ -23,26 +39,37 @@ export default function AuthPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Đồng bộ tab đăng nhập / đăng ký khi người dùng điều hướng qua đường dẫn URL
   useEffect(() => {
     if (location.pathname === '/dang-ky') setMode('register');
     else if (location.pathname === '/dang-nhap' && mode === 'register') setMode('login');
   }, [location.pathname]);
 
+  // Nếu người dùng đã đăng nhập sẵn thì chuyển hướng thẳng tới trang đích
   useEffect(() => {
     if (isAuthenticated) navigate(redirect, { replace: true });
   }, [isAuthenticated, navigate, redirect]);
 
+  // Bộ đếm ngược thời gian chờ (cooldown) gửi lại mã OTP mỗi 1 giây
   useEffect(() => {
     if (resendSec <= 0) return undefined;
     const t = setInterval(() => setResendSec((s) => (s > 0 ? s - 1 : 0)), 1000);
     return () => clearInterval(t);
   }, [resendSec]);
 
+  /**
+   * Xử lý submit form đăng nhập.
+   * Gửi kèm danh sách giỏ hàng khách (`guest_cart`) để backend gộp vào giỏ tài khoản.
+   * Nếu tài khoản chưa xác thực OTP (HTTP 403), tự động chuyển sang màn hình nhập OTP.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form.
+   */
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
     setBusy(true);
     try {
+      // Chuẩn hóa giỏ hàng tạm ở client để đồng bộ lên server khi đăng nhập thành công
       const guestCart = cartItems.map((i) => ({ ma_san_pham: i.ma_san_pham, so_luong: Number(i.so_luong || 1) }));
       await login({ email: loginForm.email, mat_khau: loginForm.mat_khau, guest_cart: guestCart });
       showToast('Đăng nhập thành công!');
@@ -50,6 +77,7 @@ export default function AuthPage() {
     } catch (err) {
       const msg = err?.response?.data?.message || 'Đăng nhập thất bại';
       setError(msg);
+      // Trường hợp tài khoản chưa kích hoạt OTP -> mở trực tiếp bước xác thực OTP
       if (err?.response?.status === 403 && msg.toLowerCase().includes('xác thực')) {
         setOtpEmail(loginForm.email);
         setMode('otp');
@@ -59,6 +87,12 @@ export default function AuthPage() {
     }
   };
 
+  /**
+   * Xử lý submit form đăng ký tài khoản mới.
+   * Gọi API `POST /auth/register`, khởi tạo bộ đếm 60s và chuyển sang màn hình xác thực OTP.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form.
+   */
   const handleRegister = async (e) => {
     e.preventDefault();
     setError('');
@@ -77,8 +111,16 @@ export default function AuthPage() {
     }
   };
 
+  /**
+   * Xử lý thay đổi giá trị trong 6 ô nhập mã OTP.
+   * Chỉ giữ lại chữ số, hỗ trợ dán (paste) nguyên chuỗi 6 số và tự động focus ô kế tiếp.
+   *
+   * @param {number} idx - Vị trí ô OTP hiện tại (0..5).
+   * @param {string} rawVal - Giá trị người dùng vừa nhập hoặc dán.
+   */
   const handleOtpChange = (idx, rawVal) => {
     const clean = rawVal.replace(/\D/g, '');
+    // Nếu dán nhiều chữ số cùng lúc thì phân bổ lần lượt vào 6 ô
     if (clean.length > 1) {
       const next = Array.from({ length: 6 }, (_, i) => clean[i] || '');
       setOtpDigits(next);
@@ -88,9 +130,17 @@ export default function AuthPage() {
     const next = [...otpDigits];
     next[idx] = clean;
     setOtpDigits(next);
+    // Tự động chuyển con trỏ sang ô tiếp theo sau khi nhập 1 chữ số
     if (clean && idx < 5) document.getElementById(`otp-box-${idx + 1}`)?.focus();
   };
 
+  /**
+   * Xử lý phím Backspace trong các ô OTP để xóa lùi và focus về ô liền trước
+   * khi ô hiện tại đang rỗng.
+   *
+   * @param {number} idx - Vị trí ô OTP hiện tại (0..5).
+   * @param {React.KeyboardEvent} e - Sự kiện bàn phím.
+   */
   const handleOtpKeyDown = (idx, e) => {
     if (e.key === 'Backspace' && !otpDigits[idx] && idx > 0) {
       const next = [...otpDigits];
@@ -100,6 +150,12 @@ export default function AuthPage() {
     }
   };
 
+  /**
+   * Xác thực mã OTP 6 số kích hoạt tài khoản đăng ký qua `POST /auth/verify-otp`.
+   * Khi thành công, điền sẵn email và quay về form đăng nhập.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form.
+   */
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     const code = otpDigits.join('');
@@ -121,6 +177,9 @@ export default function AuthPage() {
     }
   };
 
+  /**
+   * Gửi lại mã OTP kích hoạt tài khoản qua `POST /auth/resend-otp` sau khi hết thời gian chờ.
+   */
   const handleResendOtp = async () => {
     if (resendSec > 0 || !otpEmail) return;
     try {
@@ -132,6 +191,12 @@ export default function AuthPage() {
     }
   };
 
+  /**
+   * Gửi yêu cầu nhận mã OTP khôi phục mật khẩu qua `POST /auth/forgot-password`
+   * và chuyển sang màn hình nhập OTP + mật khẩu mới (`reset`).
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form hoặc click nút gửi lại OTP.
+   */
   const handleForgotSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -150,6 +215,12 @@ export default function AuthPage() {
     }
   };
 
+  /**
+   * Kiểm tra hợp lệ OTP 6 số + mật khẩu mới (tối thiểu 6 ký tự) và gọi `POST /auth/reset-password`.
+   * Đặt lại thành công sẽ chuyển về màn hình đăng nhập với email điền sẵn.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form.
+   */
   const handleResetSubmit = async (e) => {
     e.preventDefault();
     const code = otpDigits.join('');
@@ -182,7 +253,7 @@ export default function AuthPage() {
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="grid grid-cols-1 overflow-hidden rounded-lg border border-neutral-200 bg-white lg:grid-cols-12">
-        {/* Left Brand Panel */}
+        {/* Cột trái: Thông tin thương hiệu & quyền lợi thành viên */}
         <div className="flex flex-col justify-between border-b border-neutral-200 bg-brand-navy p-6 text-white sm:p-8 lg:col-span-5 lg:border-b-0 lg:border-r">
           <div>
             <img
@@ -210,8 +281,9 @@ export default function AuthPage() {
           </div>
         </div>
 
-        {/* Right Form Panel */}
+        {/* Cột phải: Khu vực hiển thị form theo từng chế độ xác thực */}
         <div className="p-6 sm:p-8 lg:col-span-7">
+          {/* Thanh tab chuyển đổi nhanh giữa Đăng nhập và Đăng ký */}
           {(mode === 'login' || mode === 'register') && (
             <div className="mb-6 grid grid-cols-2 rounded-md border border-neutral-200 bg-neutral-100 p-1 text-xs font-bold">
               <button
@@ -241,6 +313,7 @@ export default function AuthPage() {
             </div>
           )}
 
+          {/* Form đăng nhập */}
           {mode === 'login' && (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
@@ -294,6 +367,7 @@ export default function AuthPage() {
             </form>
           )}
 
+          {/* Form quên mật khẩu (nhập email nhận OTP) */}
           {mode === 'forgot' && (
             <form onSubmit={handleForgotSubmit} className="space-y-4">
               <div>
@@ -330,6 +404,7 @@ export default function AuthPage() {
             </form>
           )}
 
+          {/* Form đặt lại mật khẩu mới bằng mã OTP 6 số */}
           {mode === 'reset' && (
             <form onSubmit={handleResetSubmit} className="space-y-4">
               <div>
@@ -397,6 +472,7 @@ export default function AuthPage() {
             </form>
           )}
 
+          {/* Form đăng ký tài khoản mới */}
           {mode === 'register' && (
             <form onSubmit={handleRegister} className="space-y-3.5">
               <div>
@@ -457,6 +533,7 @@ export default function AuthPage() {
             </form>
           )}
 
+          {/* Form nhập mã OTP 6 số kích hoạt tài khoản */}
           {mode === 'otp' && (
             <form onSubmit={handleVerifyOtp} className="space-y-5">
               <div>

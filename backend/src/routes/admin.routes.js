@@ -1,3 +1,11 @@
+/**
+ * @file admin.routes.js
+ * @description Định nghĩa toàn bộ API quản trị hệ thống dành riêng cho Quản trị viên (`QUAN_TRI_VIEN`):
+ * 1. Dashboard thống kê kinh doanh & Xuất báo cáo Excel / PDF
+ * 2. Quản lý tài khoản nội bộ, phân quyền RBAC, khóa/mở tài khoản & điều chỉnh điểm/hạng thành viên
+ * 3. Quản lý Sản phẩm, thư viện 4 nhóm ảnh, Flash Sale, tiến độ lô Pre-order, Danh mục, Thương hiệu và Mã giảm giá (Coupon)
+ * 4. Phê duyệt yêu cầu đổi trả / hoàn tiền MoMo & Kiểm duyệt đánh giá sản phẩm
+ */
 const express = require('express');
 const fs = require('fs');
 const bcrypt = require('bcryptjs');
@@ -20,8 +28,10 @@ const { sendPreOrderReminderEmail } = require('../services/mail.service');
 const { sendSuccess, sendError } = require('../utils/response');
 
 const router = express.Router();
+// Toàn bộ endpoint trong file này chỉ cho phép người dùng có vai trò ADMIN truy cập
 router.use(requireAuth, requireRoles(ROLES.ADMIN));
 
+// Danh sách đường dẫn font TrueType hỗ trợ tiếng Việt có dấu trên Windows và Linux khi xuất PDF
 const UNICODE_FONT_CANDIDATES = [
   'C:\\Windows\\Fonts\\arial.ttf',
   'C:\\Windows\\Fonts\\segoeui.ttf',
@@ -30,6 +40,11 @@ const UNICODE_FONT_CANDIDATES = [
   '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
 ];
 
+/**
+ * Tìm đường dẫn font Unicode đầu tiên tồn tại trên máy chủ để nhúng vào file PDF (hiển thị đúng tiếng Việt có dấu).
+ *
+ * @returns {string|null} Đường dẫn file `.ttf` tìm thấy hoặc `null` nếu không có font nào khả dụng.
+ */
 function findUnicodeFontPath() {
   for (const fp of UNICODE_FONT_CANDIDATES) {
     if (fs.existsSync(fp)) return fp;
@@ -40,8 +55,16 @@ function findUnicodeFontPath() {
 // ============================================================================
 // 1. DASHBOARD & XUẤT BÁO CÁO EXCEL / PDF
 // ============================================================================
+
+/**
+ * GET /api/admin/dashboard — Tổng hợp các chỉ số KPI kinh doanh và vận hành cho trang Quản trị.
+ * - Yêu cầu quyền: ADMIN.
+ * - Chạy song song 7 truy vấn SQL để lấy: tổng quan doanh thu/đơn hàng, thống kê theo trạng thái, cảnh báo tồn thấp,
+ *   số phiếu đổi trả chờ duyệt, doanh thu 30 ngày gần nhất, doanh số theo 4 hạng thành viên và tỷ lệ hủy/đổi trả.
+ */
 router.get('/dashboard', async (req, res, next) => {
   try {
+    // Thực thi đồng thời 7 truy vấn thống kê để tối ưu thời gian phản hồi
     const [revenueRes, statusRes, lowStockRes, pendingReturnsRes, dailyRes, tierRes, returnCountRes] = await Promise.all([
       db.query(
         `SELECT
@@ -106,6 +129,7 @@ router.get('/dashboard', async (req, res, next) => {
       db.query(`SELECT COUNT(*)::int AS tong_doi_tra FROM yeu_cau_doi_tra`),
     ]);
 
+    // Chuẩn hóa danh sách doanh số theo đủ 4 hạng thành viên (kể cả hạng chưa có đơn nào)
     const summary = revenueRes.rows[0];
     const totalOrders = Number(summary.tong_don_hang || 0);
     const totalReturns = Number(returnCountRes.rows[0]?.tong_doi_tra || 0);
@@ -142,6 +166,11 @@ router.get('/dashboard', async (req, res, next) => {
   }
 });
 
+/**
+ * GET /api/admin/reports/export — Xuất báo cáo doanh thu & tối đa 500 đơn hàng gần nhất dưới dạng file Excel (`.xlsx`) hoặc PDF (`.pdf`).
+ * - Yêu cầu quyền: ADMIN.
+ * - Query `?format=pdf` xuất file PDF (tự động nhúng font Unicode tiếng Việt nếu có, ngược lại bỏ dấu để tránh lỗi font); mặc định xuất Excel.
+ */
 router.get('/reports/export', async (req, res, next) => {
   try {
     const format = String(req.query.format || 'excel').toLowerCase();
@@ -151,10 +180,12 @@ router.get('/reports/export', async (req, res, next) => {
        FROM don_hang ORDER BY ngay_tao DESC LIMIT 500`
     );
 
+    // Chỉ tính doanh thu thực từ các đơn đã hoàn thành và không bị hoàn tiền
     const completedRevenue = orders
       .filter((o) => o.trang_thai_don_hang === ORDER_STATUS.COMPLETED && o.trang_thai_thanh_toan !== PAYMENT_STATUS.REFUNDED)
       .reduce((sum, o) => sum + Number(o.tong_thanh_toan || 0), 0);
 
+    // Nhánh 1: Xuất báo cáo PDF stream trực tiếp về response
     if (format === 'pdf') {
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', 'attachment; filename="nhua-store-report.pdf"');
@@ -198,6 +229,7 @@ router.get('/reports/export', async (req, res, next) => {
       return;
     }
 
+    // Nhánh 2: Xuất báo cáo bảng tính Excel (.xlsx) bằng ExcelJS
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Bao Cao Don Hang');
     ws.columns = [
@@ -229,6 +261,11 @@ router.get('/reports/export', async (req, res, next) => {
 // ============================================================================
 // 2. QUẢN LÝ TÀI KHOẢN & PHÂN QUYỀN RBAC
 // ============================================================================
+
+/**
+ * GET /api/admin/users — Lấy danh sách toàn bộ tài khoản người dùng (Khách hàng, Nhân viên, Admin).
+ * - Yêu cầu quyền: ADMIN. Không trả về trường nhạy cảm như `mat_khau_hash` hay `refresh_token_hash`.
+ */
 router.get('/users', async (req, res, next) => {
   try {
     const { rows } = await db.query(
@@ -242,6 +279,11 @@ router.get('/users', async (req, res, next) => {
   }
 });
 
+/**
+ * POST /api/admin/users — Tạo tài khoản nội bộ mới (`NHAN_VIEN` hoặc `QUAN_TRI_VIEN`).
+ * - Yêu cầu quyền: ADMIN.
+ * - Validate email, mật khẩu >= 6 ký tự, kiểm tra trùng email/SĐT và mã hóa mật khẩu bằng bcrypt (10 rounds).
+ */
 router.post('/users', async (req, res, next) => {
   try {
     const { email, mat_khau, ho_ten, so_dien_thoai, vai_tro = ROLES.STAFF } = req.body;
@@ -256,6 +298,7 @@ router.post('/users', async (req, res, next) => {
       return sendError(res, 'Định dạng email không hợp lệ.', 400);
     }
     const normalizedPhone = so_dien_thoai ? String(so_dien_thoai).trim() : null;
+    // Kiểm tra trùng lặp email hoặc số điện thoại trong hệ thống
     const dup = await db.query(
       `SELECT ma_nguoi_dung FROM nguoi_dung WHERE LOWER(email) = LOWER($1) OR ($2::text IS NOT NULL AND so_dien_thoai = $2)`,
       [normalizedEmail, normalizedPhone]
@@ -277,6 +320,12 @@ router.post('/users', async (req, res, next) => {
   }
 });
 
+/**
+ * PATCH /api/admin/users/:id/status — Cập nhật trạng thái tài khoản (`HOAT_DONG` / `TAM_KHOA`) và/hoặc vai trò RBAC.
+ * - Yêu cầu quyền: ADMIN; chặn Quản trị viên tự khóa hoặc tự hạ quyền chính tài khoản đang đăng nhập.
+ * - Khi chuyển sang `TAM_KHOA`: xóa `refresh_token_hash` để buộc đăng xuất ngay.
+ * - Khi mở lại `HOAT_DONG`: reset bộ đếm khóa đăng nhập sai và khóa OTP sai.
+ */
 router.patch('/users/:id/status', async (req, res, next) => {
   try {
     const { trang_thai_tai_khoan, vai_tro } = req.body;
@@ -289,6 +338,7 @@ router.patch('/users/:id/status', async (req, res, next) => {
     if (vai_tro && !validRoles.includes(vai_tro)) {
       return sendError(res, 'Vai trò phân quyền không hợp lệ.', 400);
     }
+    // Ngăn Quản trị viên tự khóa hoặc tự hạ quyền của chính mình
     if (
       req.params.id === req.user.ma_nguoi_dung &&
       (trang_thai_tai_khoan === ACCOUNT_STATUS.LOCKED || (vai_tro && vai_tro !== ROLES.ADMIN))
@@ -316,7 +366,10 @@ router.patch('/users/:id/status', async (req, res, next) => {
   }
 });
 
-// Điều chỉnh thủ công điểm thưởng & hạng thành viên
+/**
+ * PATCH /api/admin/users/:id/loyalty — Điều chỉnh thủ công điểm tích lũy và/hoặc hạng thành viên cho khách hàng.
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.patch('/users/:id/loyalty', async (req, res, next) => {
   try {
     const { diem_tich_luy, hang_thanh_vien } = req.body;
@@ -346,6 +399,19 @@ router.patch('/users/:id/loyalty', async (req, res, next) => {
 // ============================================================================
 // 3. SẢN PHẨM, DANH MỤC, THƯƠNG HIỆU, PRE-ORDER & FLASH SALE (SOFT DELETE)
 // ============================================================================
+
+/**
+ * Kiểm tra quy tắc nghiệp vụ cho trường `cap_do_grade` (SD, EG, HG, RG, MG, PG...).
+ * Cấp độ Gunpla chỉ hợp lệ khi sản phẩm thuộc thương hiệu Bandai và nằm trong danh mục Gunpla / dòng Gundam.
+ *
+ * @param {object} params - Thông tin sản phẩm cần kiểm tra.
+ * @param {string} params.maThuongHieu - Mã thương hiệu của sản phẩm.
+ * @param {string} params.maDanhMuc - Mã danh mục của sản phẩm.
+ * @param {string} [params.tenSanPham=''] - Tên sản phẩm.
+ * @param {string} [params.dongSanPham=''] - Dòng sản phẩm.
+ * @param {string|null} [params.capDoGrade] - Cấp độ Gunpla cần validate.
+ * @returns {Promise<{ ok: boolean, normalizedGrade?: string|null, message?: string }>} Kết quả kiểm tra và grade đã chuẩn hóa.
+ */
 async function validateBandaiGundamGrade({ maThuongHieu, maDanhMuc, tenSanPham = '', dongSanPham = '', capDoGrade }) {
   if (!capDoGrade) return { ok: true, normalizedGrade: null };
 
@@ -357,6 +423,7 @@ async function validateBandaiGundamGrade({ maThuongHieu, maDanhMuc, tenSanPham =
     };
   }
 
+  // Kiểm tra thương hiệu phải là Bandai
   const brandRes = await db.query(`SELECT ten_thuong_hieu FROM thuong_hieu WHERE ma_thuong_hieu = $1`, [maThuongHieu]);
   const brandName = brandRes.rows[0]?.ten_thuong_hieu || '';
   if (!brandName.toLowerCase().includes('bandai')) {
@@ -366,6 +433,7 @@ async function validateBandaiGundamGrade({ maThuongHieu, maDanhMuc, tenSanPham =
     };
   }
 
+  // Kiểm tra danh mục (hoặc danh mục cha) thuộc nhánh Gunpla / Gundam
   const catRes = await db.query(
     `SELECT dm.duong_dan_slug, parent.duong_dan_slug AS parent_slug
      FROM danh_muc dm
@@ -391,6 +459,12 @@ async function validateBandaiGundamGrade({ maThuongHieu, maDanhMuc, tenSanPham =
   return { ok: true, normalizedGrade: grade };
 }
 
+/**
+ * POST /api/admin/products — Tạo mới sản phẩm mô hình (hàng có sẵn hoặc Pre-order).
+ * - Yêu cầu quyền: ADMIN.
+ * - Validate giá khuyến mãi <= giá niêm yết, kiểm tra quy tắc cấp độ Gunpla Bandai (`validateBandaiGundamGrade`),
+ *   và đồng bộ tồn kho ban đầu (`so_luong_ton_kho` = `so_luong_kha_dung`).
+ */
 router.post('/products', async (req, res, next) => {
   try {
     const b = req.body;
@@ -456,6 +530,12 @@ router.post('/products', async (req, res, next) => {
   }
 });
 
+/**
+ * PUT /api/admin/products/:id — Cập nhật thông tin chi tiết sản phẩm hiện có.
+ * - Yêu cầu quyền: ADMIN.
+ * - Kiểm tra lại ràng buộc giá khuyến mãi <= giá niêm yết và quy tắc cấp độ Gunpla Bandai trước khi ghi DB.
+ * - Hỗ trợ xóa giá trị (gán `null`) cho các trường tùy chọn khi client truyền rõ trường đó trong body.
+ */
 router.put('/products/:id', async (req, res, next) => {
   try {
     const b = req.body;
@@ -467,12 +547,14 @@ router.put('/products/:id', async (req, res, next) => {
     if (existingRes.rows.length === 0) return sendError(res, 'Không tìm thấy sản phẩm.', 404);
     const cur = existingRes.rows[0];
 
+    // Kiểm tra lại tương quan giữa giá niêm yết và giá khuyến mãi sau khi hợp nhất dữ liệu mới
     const targetListPrice = b.gia_niem_yet !== undefined ? Number(b.gia_niem_yet) : Number(cur.gia_niem_yet);
     const targetSalePrice = b.gia_khuyen_mai !== undefined ? Number(b.gia_khuyen_mai) : Number(cur.gia_khuyen_mai);
     if (Number.isNaN(targetListPrice) || Number.isNaN(targetSalePrice) || targetSalePrice > targetListPrice) {
       return sendError(res, 'Giá khuyến mãi không được lớn hơn giá niêm yết.', 400);
     }
 
+    // Kiểm tra lại tính hợp lệ của cap_do_grade nếu thương hiệu, danh mục hoặc grade thay đổi
     const targetBrand = b.ma_thuong_hieu || cur.ma_thuong_hieu;
     const targetCat = b.ma_danh_muc || cur.ma_danh_muc;
     const hasGradeField = Object.prototype.hasOwnProperty.call(b, 'cap_do_grade');
@@ -548,6 +630,10 @@ router.put('/products/:id', async (req, res, next) => {
   }
 });
 
+/**
+ * DELETE /api/admin/products/:id — Xóa mềm sản phẩm (`da_xoa = true`) để giữ toàn vẹn lịch sử đơn hàng & kho.
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.delete('/products/:id', async (req, res, next) => {
   try {
     const { rowCount } = await db.query(
@@ -561,7 +647,11 @@ router.delete('/products/:id', async (req, res, next) => {
   }
 });
 
-// Quản lý thư viện 4 nhóm ảnh sản phẩm (ANH_HOP, ANH_MO_HINH, ANH_RUNNER, ANH_PHU_KIEN)
+/**
+ * GET /api/admin/products/:id/images — Lấy danh sách hình ảnh của sản phẩm sắp xếp theo ảnh chính và thứ tự 4 nhóm chuẩn
+ * (`ANH_HOP` -> `ANH_MO_HINH` -> `ANH_RUNNER` -> `ANH_PHU_KIEN`).
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.get('/products/:id/images', async (req, res, next) => {
   try {
     const { rows } = await db.query(
@@ -584,6 +674,11 @@ router.get('/products/:id/images', async (req, res, next) => {
   }
 });
 
+/**
+ * POST /api/admin/products/:id/images — Thêm một hoặc nhiều ảnh vào thư viện 4 nhóm ảnh của sản phẩm.
+ * - Yêu cầu quyền: ADMIN.
+ * - Thực thi trong transaction: nếu ảnh mới được đánh dấu `la_anh_chinh = true`, tự động bỏ cờ ảnh chính ở các ảnh cũ.
+ */
 router.post('/products/:id/images', async (req, res, next) => {
   try {
     const validTypes = ['ANH_HOP', 'ANH_MO_HINH', 'ANH_RUNNER', 'ANH_PHU_KIEN'];
@@ -620,7 +715,10 @@ router.post('/products/:id/images', async (req, res, next) => {
   }
 });
 
-// Hard Delete ảnh sản phẩm (theo đặc tả bảng hinh_anh_san_pham)
+/**
+ * DELETE /api/admin/products/images/:imageId — Xóa cứng (Hard Delete) một ảnh khỏi bảng `hinh_anh_san_pham`.
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.delete('/products/images/:imageId', async (req, res, next) => {
   try {
     const { rowCount } = await db.query(`DELETE FROM hinh_anh_san_pham WHERE ma_hinh_anh = $1`, [req.params.imageId]);
@@ -631,7 +729,12 @@ router.delete('/products/images/:imageId', async (req, res, next) => {
   }
 });
 
-// Cấu hình Flash Sale theo khung giờ real-time
+/**
+ * PATCH /api/admin/products/:id/flash-sale — Thiết lập hoặc gỡ cấu hình Flash Sale theo khung giờ cho sản phẩm.
+ * - Yêu cầu quyền: ADMIN.
+ * - Nếu truyền `gia_flash_sale`: kiểm tra giá > 0 và nhỏ hơn giá khuyến mãi hiện tại, khung giờ hợp lệ và số suất >= 0.
+ * - Nếu truyền `gia_flash_sale` rỗng/`null`: tắt Flash Sale cho sản phẩm.
+ */
 router.patch('/products/:id/flash-sale', async (req, res, next) => {
   try {
     const { gia_flash_sale, flash_sale_bat_dau, flash_sale_ket_thuc, flash_sale_so_luong } = req.body;
@@ -674,7 +777,13 @@ router.patch('/products/:id/flash-sale', async (req, res, next) => {
   }
 });
 
-// Quy trình 2.5.4: Cập nhật tiến độ lô hàng Pre-order (DAT_NSX -> VAN_CHUYEN -> HANG_VE_KHO -> nhắc tất toán 7 ngày)
+/**
+ * PATCH /api/admin/products/:id/preorder-progress — Quy trình 2.5.4: Cập nhật tiến độ lô hàng Pre-order
+ * (`DAT_NSX` -> `VAN_CHUYEN` -> `HANG_VE_KHO`).
+ * - Yêu cầu quyền: ADMIN.
+ * - Khi tiến độ đạt `HANG_VE_KHO`: tự động tìm các đơn `DA_DAT_COC` mà TẤT CẢ sản phẩm Pre-order trong đơn đều đã về kho,
+ *   chuyển trạng thái sang `CHO_TAT_TOAN` với hạn 7 ngày và gửi email nhắc khách hàng tất toán bất đồng bộ.
+ */
 router.patch('/products/:id/preorder-progress', async (req, res, next) => {
   try {
     const { tien_do_pre_order } = req.body;
@@ -684,6 +793,7 @@ router.patch('/products/:id/preorder-progress', async (req, res, next) => {
 
     const deadline = new Date(Date.now() + RULES.PREORDER_SETTLEMENT_DAYS * 24 * 60 * 60 * 1000);
     const txResult = await db.withTransaction(async (client) => {
+      // Khóa dòng sản phẩm Pre-order trước khi cập nhật tiến độ
       const spRes = await client.query(
         `SELECT ma_san_pham, la_pre_order FROM san_pham WHERE ma_san_pham = $1 AND da_xoa = false FOR UPDATE`,
         [req.params.id]
@@ -720,6 +830,7 @@ router.patch('/products/:id/preorder-progress', async (req, res, next) => {
         [req.params.id, ORDER_TYPE.PRE_ORDER, ORDER_STATUS.DEPOSITED]
       );
 
+      // Mở hạn tất toán 7 ngày và ghi lịch sử trạng thái cho từng đơn đủ điều kiện
       for (const po of preOrders) {
         const entry = {
           status: ORDER_STATUS.WAITING_SETTLEMENT,
@@ -742,6 +853,7 @@ router.patch('/products/:id/preorder-progress', async (req, res, next) => {
 
     if (!txResult.ok) return sendError(res, txResult.message, txResult.status);
 
+    // Gửi email nhắc tất toán bất đồng bộ (không làm chậm response nếu SMTP chậm hoặc lỗi)
     for (const po of txResult.notifiedOrders) {
       sendPreOrderReminderEmail({
         to: po.email,
@@ -763,6 +875,11 @@ router.patch('/products/:id/preorder-progress', async (req, res, next) => {
 });
 
 // CRUD Danh mục, Thương hiệu, Coupon (thêm, sửa, xóa mềm)
+
+/**
+ * POST /api/admin/categories — Tạo danh mục sản phẩm mới (hỗ trợ phân cấp cha/con qua `ma_danh_muc_cha`).
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.post('/categories', async (req, res, next) => {
   try {
     const { ten_danh_muc, duong_dan_slug, ma_danh_muc_cha } = req.body;
@@ -779,6 +896,10 @@ router.post('/categories', async (req, res, next) => {
   }
 });
 
+/**
+ * PUT /api/admin/categories/:id — Cập nhật danh mục sản phẩm (chặn chọn chính nó làm danh mục cha).
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.put('/categories/:id', async (req, res, next) => {
   try {
     const { ten_danh_muc, duong_dan_slug, ma_danh_muc_cha } = req.body;
@@ -807,6 +928,10 @@ router.put('/categories/:id', async (req, res, next) => {
   }
 });
 
+/**
+ * DELETE /api/admin/categories/:id — Xóa mềm danh mục sản phẩm (`da_xoa = true`).
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.delete('/categories/:id', async (req, res, next) => {
   try {
     const { rowCount } = await db.query(
@@ -820,6 +945,10 @@ router.delete('/categories/:id', async (req, res, next) => {
   }
 });
 
+/**
+ * POST /api/admin/brands — Tạo thương hiệu / nhà sản xuất mới (mặc định quốc gia `Nhật Bản`).
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.post('/brands', async (req, res, next) => {
   try {
     const { ten_thuong_hieu, quoc_gia = 'Nhật Bản', logo_url } = req.body;
@@ -834,6 +963,10 @@ router.post('/brands', async (req, res, next) => {
   }
 });
 
+/**
+ * PUT /api/admin/brands/:id — Cập nhật thông tin thương hiệu (tên, quốc gia, logo).
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.put('/brands/:id', async (req, res, next) => {
   try {
     const { ten_thuong_hieu, quoc_gia, logo_url } = req.body;
@@ -859,6 +992,10 @@ router.put('/brands/:id', async (req, res, next) => {
   }
 });
 
+/**
+ * DELETE /api/admin/brands/:id — Xóa mềm thương hiệu (`da_xoa = true`).
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.delete('/brands/:id', async (req, res, next) => {
   try {
     const { rowCount } = await db.query(
@@ -872,6 +1009,10 @@ router.delete('/brands/:id', async (req, res, next) => {
   }
 });
 
+/**
+ * GET /api/admin/coupons — Lấy toàn bộ danh sách mã giảm giá (chưa xóa mềm), sắp xếp theo ngày hết hạn mới nhất.
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.get('/coupons', async (req, res, next) => {
   try {
     const { rows } = await db.query(
@@ -883,6 +1024,10 @@ router.get('/coupons', async (req, res, next) => {
   }
 });
 
+/**
+ * POST /api/admin/coupons — Tạo mã giảm giá mới (`PHAN_TRAM`, `SO_TIEN_CO_DINH` hoặc `FREESHIP`).
+ * - Yêu cầu quyền: ADMIN; tự động chuyển `ma_code` về chữ in hoa và validate giá trị giảm (% trong khoảng 1–100).
+ */
 router.post('/coupons', async (req, res, next) => {
   try {
     const {
@@ -927,6 +1072,10 @@ router.post('/coupons', async (req, res, next) => {
   }
 });
 
+/**
+ * PUT /api/admin/coupons/:id — Cập nhật cấu hình mã giảm giá hiện có (hỗ trợ cập nhật từng trường).
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.put('/coupons/:id', async (req, res, next) => {
   try {
     const {
@@ -967,6 +1116,10 @@ router.put('/coupons/:id', async (req, res, next) => {
   }
 });
 
+/**
+ * DELETE /api/admin/coupons/:id — Xóa mềm mã giảm giá (`da_xoa = true`).
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.delete('/coupons/:id', async (req, res, next) => {
   try {
     const { rowCount } = await db.query(
@@ -983,6 +1136,15 @@ router.delete('/coupons/:id', async (req, res, next) => {
 // ============================================================================
 // 4. PHÊ DUYỆT ĐỔI TRẢ / HOÀN TIỀN MOMO (2.5.6) & KIỂM DUYỆT ĐÁNH GIÁ
 // ============================================================================
+
+/**
+ * PATCH /api/admin/returns/:id/approve — Quy trình 2.5.6: Quản trị viên phê duyệt kết quả cuối cùng cho yêu cầu đổi trả.
+ * - Yêu cầu quyền: ADMIN.
+ * - Các quyết định (`body.decision`): `DA_DUYET_DOI_HANG`, `DA_HOAN_TIEN`, `TU_CHOI`.
+ * - Trong transaction: khóa dòng phiếu đổi trả và đơn hàng liên quan (`FOR UPDATE OF yc, dh`),
+ *   bắt buộc nhân viên kho đã kiểm định đạt `NGUYEN_VEN` (trừ trường hợp từ chối),
+ *   nếu duyệt `DA_HOAN_TIEN` cho đơn thanh toán MoMo thì gọi MoMo Refund API và đánh dấu đơn `DA_HOAN_TIEN`.
+ */
 router.patch('/returns/:id/approve', async (req, res, next) => {
   try {
     const { decision, ghi_chu_admin = '' } = req.body;
@@ -991,6 +1153,7 @@ router.patch('/returns/:id/approve', async (req, res, next) => {
     }
 
     const txResult = await db.withTransaction(async (client) => {
+      // Khóa đồng thời phiếu đổi trả và đơn hàng để ngăn phê duyệt/hoàn tiền trùng lặp
       const { rows } = await client.query(
         `SELECT yc.*, dh.ma_hien_thi, dh.ma_giao_dich_momo, dh.phuong_thuc_thanh_toan, dh.tong_thanh_toan
          FROM yeu_cau_doi_tra yc
@@ -1010,6 +1173,7 @@ router.patch('/returns/:id/approve', async (req, res, next) => {
         };
       }
 
+      // Quy tắc nghiệp vụ: chỉ duyệt đổi kit hoặc hoàn tiền khi kho đã xác nhận hàng hoàn nguyên vẹn
       if (decision !== 'TU_CHOI' && ret.ket_qua_kiem_dinh !== 'NGUYEN_VEN') {
         return {
           ok: false,
@@ -1018,6 +1182,7 @@ router.patch('/returns/:id/approve', async (req, res, next) => {
         };
       }
 
+      // Gọi MoMo Refund API cho đơn thanh toán trực tuyến qua MoMo; nếu MoMo từ chối sẽ dừng giao dịch (không đánh dấu đã hoàn)
       let momoRefundId = null;
       if (decision === 'DA_HOAN_TIEN' && ret.phuong_thuc_thanh_toan === 'MOMO' && ret.ma_giao_dich_momo) {
         const rfRes = await refundPayment({
@@ -1037,6 +1202,7 @@ router.patch('/returns/:id/approve', async (req, res, next) => {
         momoRefundId = String(rfRes.transId || rfRes.requestId || '');
       }
 
+      // Cập nhật quyết định phê duyệt và mã giao dịch hoàn tiền MoMo (nếu có) trên phiếu đổi trả
       const { rows: updated } = await client.query(
         `UPDATE yeu_cau_doi_tra
          SET trang_thai_yeu_cau = $1,
@@ -1048,6 +1214,7 @@ router.patch('/returns/:id/approve', async (req, res, next) => {
         [decision, momoRefundId, String(ghi_chu_admin || '').trim() || null, req.params.id]
       );
 
+      // Đồng bộ trạng thái thanh toán của đơn hàng gốc sang DA_HOAN_TIEN để loại khỏi doanh thu thực
       if (decision === 'DA_HOAN_TIEN') {
         await client.query(
           `UPDATE don_hang SET trang_thai_thanh_toan = $1, ngay_cap_nhat = NOW() WHERE ma_don_hang = $2`,
@@ -1065,6 +1232,10 @@ router.patch('/returns/:id/approve', async (req, res, next) => {
   }
 });
 
+/**
+ * GET /api/admin/reviews — Lấy danh sách toàn bộ đánh giá sản phẩm (kèm tên khách hàng và tên sản phẩm) để kiểm duyệt.
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.get('/reviews', async (req, res, next) => {
   try {
     const { rows } = await db.query(
@@ -1081,6 +1252,10 @@ router.get('/reviews', async (req, res, next) => {
   }
 });
 
+/**
+ * PATCH /api/admin/reviews/:id/status — Cập nhật trạng thái kiểm duyệt đánh giá (`CHO_DUYET`, `DA_DUYET`, `BI_TU_CHOI`).
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.patch('/reviews/:id/status', async (req, res, next) => {
   try {
     const { trang_thai_duyet } = req.body;
@@ -1098,6 +1273,10 @@ router.patch('/reviews/:id/status', async (req, res, next) => {
   }
 });
 
+/**
+ * DELETE /api/admin/reviews/:id — Xóa cứng đánh giá vi phạm / nội dung rác khỏi hệ thống.
+ * - Yêu cầu quyền: ADMIN.
+ */
 router.delete('/reviews/:id', async (req, res, next) => {
   try {
     const { rowCount } = await db.query(`DELETE FROM danh_gia_san_pham WHERE ma_danh_gia = $1`, [req.params.id]);

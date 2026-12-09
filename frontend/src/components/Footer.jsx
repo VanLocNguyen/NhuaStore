@@ -1,6 +1,17 @@
+/**
+ * @file Footer.jsx
+ * @description Chân trang (footer) dùng chung cho toàn bộ website Nhựa Store.
+ * Hiển thị thông tin thương hiệu, đối tác vận chuyển, liên kết nhanh đến danh mục sản phẩm,
+ * chính sách bảo hành/hỗ trợ và nút liên hệ tư vấn qua Zalo.
+ */
+
 import { Link } from 'react-router-dom';
 import { getZaloChatUrl } from '../utils/zalo';
 
+/**
+ * Component chân trang bố cục 4 cột kèm thanh bản quyền phía dưới.
+ * @returns {JSX.Element} Phần footer của ứng dụng.
+ */
 export default function Footer() {
   const zaloUrl = getZaloChatUrl();
 
@@ -41,12 +52,12 @@ export default function Footer() {
           <ul className="mt-4 space-y-2.5 text-neutral-400">
             <li>
               <Link to="/?danh_muc=gunpla" className="transition hover:text-brand-orange">
-                Gunpla (SD, EG, HG, RG, MG, PG)
+                Gunpla (EG, HG, RG, MG, PG)
               </Link>
             </li>
             <li>
-              <Link to="/?danh_muc=mo-hinh-nhan-vat" className="transition hover:text-brand-orange">
-                Mecha Girl (30MS, Frame Arms Girl)
+              <Link to="/?danh_muc=blokees-blind-box" className="transition hover:text-brand-orange">
+                Blokees &amp; Blind Box (Transformers, Ultraman, Marvel)
               </Link>
             </li>
             <li>
@@ -56,7 +67,7 @@ export default function Footer() {
             </li>
             <li>
               <Link to="/?danh_muc=dung-cu-phu-kien" className="transition hover:text-brand-orange">
-                Dụng cụ cắt, nhám &amp; Sơn mô hình
+                Đế dựng &amp; Phụ kiện trưng bày
               </Link>
             </li>
           </ul>

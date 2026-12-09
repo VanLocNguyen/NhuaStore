@@ -1,8 +1,16 @@
+/**
+ * Quản lý các tiến trình chạy ngầm định kỳ (Cron Jobs — Quy trình 2.5.9) của Nhựa Store:
+ * 1) Tự động hủy đơn thanh toán online quá hạn và hoàn tồn khả dụng/voucher.
+ * 2) Tự động hủy đơn cọc Pre-order quá hạn 7 ngày không tất toán.
+ * 3) Đồng bộ tổng chi tiêu, điểm tích lũy và xét nâng hạng thành viên.
+ * 4) Quét và gửi email cảnh báo tồn kho thấp cho Nhân viên và Quản trị viên.
+ */
 const cron = require('node-cron');
 const db = require('../config/db');
 const { ORDER_STATUS, ORDER_TYPE, PAYMENT_STATUS, MEMBERSHIP_TIERS, ROLES, RULES } = require('../config/constants');
 const { sendLowStockAlertEmail } = require('../services/mail.service');
 
+// Bảng thứ bậc số học của các hạng thành viên để so sánh không hạ hạng khi đồng bộ
 const TIER_RANK = {
   NEWBIE: 0,
   ME_NHUA: 1,
@@ -10,6 +18,12 @@ const TIER_RANK = {
   TRUM_NHUA: 3,
 };
 
+/**
+ * Xác định mã hạng thành viên tương ứng với tổng chi tiêu tích lũy (VNĐ).
+ *
+ * @param {number} totalSpend - Tổng chi tiêu tích lũy của khách hàng (VNĐ).
+ * @returns {string} Mã hạng thành viên (`NEWBIE`, `ME_NHUA`, `NGHIEN_NHUA` hoặc `TRUM_NHUA`).
+ */
 function resolveTier(totalSpend) {
   if (totalSpend >= MEMBERSHIP_TIERS.TRUM_NHUA.minSpend) return MEMBERSHIP_TIERS.TRUM_NHUA.code;
   if (totalSpend >= MEMBERSHIP_TIERS.NGHIEN_NHUA.minSpend) return MEMBERSHIP_TIERS.NGHIEN_NHUA.code;
@@ -19,9 +33,13 @@ function resolveTier(totalSpend) {
 
 /**
  * 1) Quét & hủy các đơn thanh toán online quá hạn 15–30 phút -> hoàn tồn kho khả dụng & voucher.
+ * Chạy trong transaction với `FOR UPDATE SKIP LOCKED` để an toàn khi nhiều tiến trình chạy song song.
+ *
+ * @returns {Promise<void>}
  */
 async function cancelExpiredOnlineOrders() {
   await db.withTransaction(async (client) => {
+    // Khóa các đơn đang chờ thanh toán đã quá hạn để xử lý an toàn, tránh xung đột đồng thời
     const { rows: expiredOrders } = await client.query(
       `SELECT ma_don_hang, loai_don_hang, ma_voucher, lich_su_trang_thai
        FROM don_hang
@@ -38,6 +56,7 @@ async function cancelExpiredOnlineOrders() {
         [order.ma_don_hang]
       );
 
+      // Hoàn lại slot Pre-order hoặc tồn kho khả dụng cho từng sản phẩm trong đơn
       for (const item of items) {
         if (order.loai_don_hang === ORDER_TYPE.PRE_ORDER) {
           await client.query(
@@ -57,6 +76,7 @@ async function cancelExpiredOnlineOrders() {
         }
       }
 
+      // Hoàn lại 1 lượt sử dụng mã giảm giá nếu đơn hàng có áp dụng voucher
       if (order.ma_voucher) {
         await client.query(
           `UPDATE ma_giam_gia SET so_luong_con_lai = so_luong_con_lai + 1 WHERE ma_voucher = $1`,
@@ -70,6 +90,7 @@ async function cancelExpiredOnlineOrders() {
         at: new Date().toISOString(),
       };
 
+      // Chuyển trạng thái đơn sang DA_HUY và nối thêm log vào lich_su_trang_thai
       await client.query(
         `UPDATE don_hang
          SET trang_thai_don_hang = $1,
@@ -88,6 +109,9 @@ async function cancelExpiredOnlineOrders() {
 
 /**
  * 2) Hủy cọc Pre-order quá hạn 7 ngày không tất toán kể từ khi hàng về kho.
+ * Không hoàn tiền cọc theo chính sách Pre-order và ghi nhận lịch sử hủy tự động.
+ *
+ * @returns {Promise<void>}
  */
 async function cancelOverduePreOrders() {
   await db.withTransaction(async (client) => {
@@ -129,8 +153,11 @@ async function cancelOverduePreOrders() {
  * 3) Đồng bộ tổng chi tiêu, điểm thưởng (10.000đ = 1 điểm) và xét nâng hạng thành viên.
  * - Loại trừ đơn đã hoàn tiền (DA_HOAN_TIEN).
  * - Bảo toàn điều chỉnh thủ công cao hơn từ Admin (không ghi đè giảm điểm/hạng đã cấp).
+ *
+ * @returns {Promise<void>}
  */
 async function syncLoyaltyAndMembershipTiers() {
+  // Tổng hợp giá trị các đơn HOAN_THANH (chưa hoàn tiền) cho từng tài khoản khách hàng
   const { rows: users } = await db.query(
     `SELECT u.ma_nguoi_dung,
             u.tong_chi_tieu AS current_spend,
@@ -150,6 +177,7 @@ async function syncLoyaltyAndMembershipTiers() {
   );
 
   for (const u of users) {
+    // Chỉ giữ mức cao hơn giữa dữ liệu hiện có và dữ liệu tính từ đơn hàng để không giảm quyền lợi
     const orderSpend = Number(u.order_spend || 0);
     const effectiveSpend = Math.max(Number(u.current_spend || 0), orderSpend);
     const orderPoints = Math.floor(orderSpend / RULES.POINTS_VND_RATE);
@@ -171,6 +199,8 @@ async function syncLoyaltyAndMembershipTiers() {
 
 /**
  * 4) Quét cảnh báo sản phẩm tồn kho khả dụng chạm ngưỡng tối thiểu -> log & gửi email Staff/Admin (nếu cấu hình SMTP).
+ *
+ * @returns {Promise<void>}
  */
 async function scanLowStockAlerts() {
   const { rows: lowItems } = await db.query(
@@ -185,6 +215,7 @@ async function scanLowStockAlerts() {
 
   console.log(`[Cron 2.5.9] Cảnh báo tồn kho thấp (<= ${RULES.LOW_STOCK_THRESHOLD} hộp): ${lowItems.length} sản phẩm.`);
 
+  // Bỏ qua bước gửi email nếu môi trường chưa cấu hình máy chủ SMTP
   if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
     return;
   }
@@ -202,6 +233,11 @@ async function scanLowStockAlerts() {
   }
 }
 
+/**
+ * Đăng ký và khởi chạy toàn bộ lịch biểu cron job tự động cho hệ thống Backend.
+ *
+ * @returns {void}
+ */
 function startCronJobs() {
   // Mỗi phút: hủy đơn online quá hạn 15–30 phút
   cron.schedule('* * * * *', () => {

@@ -1,13 +1,23 @@
+/**
+ * @file ArticleDetailPage.jsx
+ * @description Trang xem chi tiết một bài viết tin tức, sự kiện hoặc hướng dẫn lắp ráp theo slug (`/tin-tuc/:slug`).
+ */
+
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api from '../services/api';
 import { formatDate, handleImgError, resolveAssetUrl } from '../utils/format';
 
+/**
+ * Component trang chi tiết bài viết, tự động gọi API `/articles/:slug` mỗi khi tham số `slug` thay đổi.
+ * @returns {JSX.Element} Nội dung chi tiết bài viết, skeleton đang tải hoặc thông báo không tìm thấy.
+ */
 export default function ArticleDetailPage() {
   const { slug } = useParams();
   const [article, setArticle] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // Tải nội dung bài viết theo slug; dùng cờ `active` để tránh cập nhật state sau khi unmount
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -27,6 +37,7 @@ export default function ArticleDetailPage() {
     };
   }, [slug]);
 
+  // Hiển thị khung skeleton trong lúc đang tải bài viết
   if (loading) {
     return (
       <main className="mx-auto max-w-4xl px-4 py-8">
@@ -35,6 +46,7 @@ export default function ArticleDetailPage() {
     );
   }
 
+  // Trường hợp slug không tồn tại hoặc lỗi tải dữ liệu
   if (!article) {
     return (
       <main className="mx-auto max-w-4xl px-4 py-12">

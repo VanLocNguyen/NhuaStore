@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+/**
+ * @fileoverview Trang Cổng Nhân viên Vận hành (/staff) của Nhựa Store.
+ * Cho phép tài khoản vai trò NHAN_VIEN hoặc QUAN_TRI_VIEN thực hiện các nghiệp vụ:
+ * 1. Xử lý đơn hàng theo quy trình 4 bước (CONFIRM -> PACK -> SHIP -> COMPLETE) & in phiếu nhặt hàng (Pick-list).
+ * 2. Quản lý kho 2 lớp (nhập kho, kiểm kê điều chỉnh, cảnh báo tồn thấp, xem Audit Log bất biến).
+ * 3. Kiểm định hồ sơ đổi trả / bảo hành part lỗi từ khách hàng (nhập kho lỗi & chuyển Admin duyệt).
+ * 4. Biên tập bài viết tin tức, sự kiện workshop và hướng dẫn lắp ráp.
+ */
+
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { io } from 'socket.io-client';
-import { Headphones, Send, Upload } from 'lucide-react';
+import { Upload } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -14,23 +22,28 @@ import {
   ORDER_STATUS_LABELS,
 } from '../utils/format';
 
-const SOCKET_URL =
-  import.meta.env.VITE_SOCKET_URL ||
-  (import.meta.env.PROD ? window.location.origin : 'http://localhost:5000');
-
+/**
+ * Component trang Cổng Nhân viên Vận hành (/staff).
+ * Quản lý toàn bộ giao diện 4 tab nghiệp vụ: Đơn hàng, Kho 2 lớp, Đổi trả, Bài viết.
+ *
+ * @returns {JSX.Element} Giao diện Cổng Nhân viên hoặc màn hình yêu cầu đăng nhập đúng quyền.
+ */
 export default function StaffPortalPage() {
   const { isStaff, user } = useAuth();
   const { showToast } = useCart();
 
-  const [tab, setTab] = useState('orders'); // orders | inventory | returns | articles | cskh
+  // Trạng thái điều hướng tab chính, sub-tab kho và trạng thái đang tải/xử lý
+  const [tab, setTab] = useState('orders'); // orders | inventory | returns | articles
   const [invSub, setInvSub] = useState('import'); // import | audit | low_stock | logs
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState('');
 
+  // Dữ liệu & bộ lọc tab Đơn hàng
   const [orders, setOrders] = useState([]);
   const [orderStatusFilter, setOrderStatusFilter] = useState('ALL');
   const [orderSearch, setOrderSearch] = useState('');
 
+  // Dữ liệu Kho, Đổi trả và Bài viết
   const [products, setProducts] = useState([]);
   const [brands, setBrands] = useState([]);
   const [lowStock, setLowStock] = useState({ threshold: 5, items: [] });
@@ -40,6 +53,7 @@ export default function StaffPortalPage() {
   const [articles, setArticles] = useState([]);
   const [editingArticleId, setEditingArticleId] = useState('');
 
+  // Dữ liệu các form nhập kho, kiểm kê và biên tập bài viết
   const [impForm, setImpForm] = useState({
     ma_thuong_hieu_ncc: '',
     ma_san_pham: '',
@@ -61,16 +75,15 @@ export default function StaffPortalPage() {
     da_xuat_ban: true,
   });
 
-  // Live CSKH Socket.IO state
-  const socketRef = useRef(null);
-  const [cskhConnected, setCskhConnected] = useState(false);
-  const [cskhQueue, setCskhQueue] = useState([]);
-  const [activeRoomId, setActiveRoomId] = useState('');
-  const [cskhInput, setCskhInput] = useState('');
-
+  /**
+   * Tải đồng thời toàn bộ dữ liệu vận hành cho cổng Staff từ backend:
+   * đơn hàng, sản phẩm, thương hiệu, tồn kho thấp, audit log kho, yêu cầu đổi trả và bài viết.
+   * Tự động điền sẵn sản phẩm mặc định vào form nhập kho & kiểm kê ở lần tải đầu tiên.
+   */
   const loadData = async () => {
     setLoading(true);
     try {
+      // Gọi song song các API vận hành, mỗi API có fallback mảng rỗng để tránh sập toàn trang nếu 1 nhánh lỗi
       const [oRes, pRes, bRes, lsRes, lRes, rRes, aRes] = await Promise.all([
         api.get('/staff/orders').catch(() => ({ data: { data: [] } })),
         api.get('/products', { params: { limit: 200 } }).catch(() => ({ data: { data: { items: [] } } })),
@@ -90,6 +103,7 @@ export default function StaffPortalPage() {
       setReturns(rRes.data?.data || []);
       setArticles(aRes.data?.data || []);
 
+      // Khởi tạo giá trị chọn sẵn cho form nhập kho và form kiểm kê theo sản phẩm đầu tiên
       if (prodItems.length && !impForm.ma_san_pham) {
         setImpForm((f) => ({
           ...f,
@@ -107,37 +121,14 @@ export default function StaffPortalPage() {
     }
   };
 
+  /**
+   * Tự động tải dữ liệu cổng Staff ngay khi xác nhận người dùng có quyền NHAN_VIEN / QUAN_TRI_VIEN.
+   */
   useEffect(() => {
     if (isStaff) loadData();
   }, [isStaff]);
 
-  // Authenticated Socket.IO CSKH connection for Staff
-  useEffect(() => {
-    if (!isStaff) return undefined;
-    const token = localStorage.getItem('nhua_access_token');
-    if (!token) return undefined;
-
-    const socket = io(SOCKET_URL, {
-      transports: ['websocket', 'polling'],
-      auth: { token },
-    });
-    socketRef.current = socket;
-
-    socket.on('connect', () => {
-      setCskhConnected(true);
-      socket.emit('cskh:join_queue');
-    });
-    socket.on('disconnect', () => setCskhConnected(false));
-    socket.on('cskh:queue_updated', (queue) => {
-      setCskhQueue(Array.isArray(queue) ? queue : []);
-    });
-
-    return () => {
-      socket.disconnect();
-      socketRef.current = null;
-    };
-  }, [isStaff]);
-
+  // Chặn truy cập nếu chưa đăng nhập hoặc không đủ quyền vận hành
   if (!isStaff) {
     return (
       <main className="mx-auto max-w-2xl px-4 py-12">
@@ -157,6 +148,13 @@ export default function StaffPortalPage() {
     );
   }
 
+  /**
+   * Chuyển bước xử lý đơn hàng theo quy trình 4 bước (CONFIRM -> PACK -> SHIP -> COMPLETE).
+   * Ở bước SHIP, nếu thiếu cấu hình API hãng vận chuyển (GHN/GHTK), cho phép nhân viên nhập mã vận đơn thủ công để xuất kho ngay.
+   *
+   * @param {string} orderId - Mã đơn hàng cần cập nhật bước.
+   * @param {'CONFIRM'|'PACK'|'SHIP'|'COMPLETE'} step - Bước kế tiếp cần thực hiện.
+   */
   const handleOrderStep = async (orderId, step) => {
     setBusyKey(`step-${orderId}`);
     try {
@@ -165,6 +163,7 @@ export default function StaffPortalPage() {
       await loadData();
     } catch (err) {
       const msg = err?.response?.data?.message || 'Không thể chuyển bước đơn hàng';
+      // Fallback bước SHIP: hỗ trợ nhập mã vận đơn thủ công khi môi trường chưa cấu hình token GHN/GHTK
       if (step === 'SHIP' && msg.includes('Thiếu cấu hình')) {
         const manualCode = window.prompt(
           `${msg}\n\nBạn có thể nhập mã vận đơn thủ công để xuất kho ngay (hoặc bấm Hủy):`,
@@ -191,12 +190,19 @@ export default function StaffPortalPage() {
     }
   };
 
+  /**
+   * Mở cửa sổ pop-up mới dựng sẵn HTML Phiếu nhặt hàng (Pick-list) & Tem vận đơn cho nhân viên kho in trực tiếp.
+   * Mọi chuỗi dữ liệu động đều được escapeHtml để phòng ngừa XSS.
+   *
+   * @param {object} order - Đối tượng đơn hàng kèm chi tiết sản phẩm và thông tin người nhận snapshot.
+   */
   const handlePrintPickList = (order) => {
     const win = window.open('', '_blank', 'width=760,height=720');
     if (!win) {
       showToast('Trình duyệt đang chặn cửa sổ in. Vui lòng cho phép pop-up.');
       return;
     }
+    // Dựng bảng danh sách sản phẩm cần nhặt trong kho
     const rowsHtml = (order.chi_tiet || [])
       .map(
         (it, idx) =>
@@ -265,6 +271,12 @@ export default function StaffPortalPage() {
     win.document.close();
   };
 
+  /**
+   * Gửi form lập phiếu nhập kho (NHAP_KHO) và ghi nhật ký Audit Log bất biến.
+   * Sau khi lưu thành công sẽ chuyển sang sub-tab Audit Log và tải lại dữ liệu kho.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form nhập kho.
+   */
   const handleImportSubmit = async (e) => {
     e.preventDefault();
     setBusyKey('import');
@@ -290,6 +302,12 @@ export default function StaffPortalPage() {
     }
   };
 
+  /**
+   * Gửi form kiểm kê điều chỉnh tồn kho thực tế (KIEM_KE_DIEU_CHINH).
+   * Bắt buộc kèm lý do điều chỉnh để lưu vết bất biến trong cơ sở dữ liệu.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form kiểm kê.
+   */
   const handleAuditSubmit = async (e) => {
     e.preventDefault();
     setBusyKey('audit');
@@ -314,6 +332,13 @@ export default function StaffPortalPage() {
     }
   };
 
+  /**
+   * Ghi nhận kết quả kiểm định vật lý của nhân viên kho đối với yêu cầu đổi trả.
+   * Nếu đạt NGUYEN_VEN, hệ thống sẽ nhập kho lỗi và chuyển hồ sơ lên Admin phê duyệt.
+   *
+   * @param {string} id - Mã yêu cầu đổi trả.
+   * @param {'NGUYEN_VEN'|'KHONG_NGUYEN_VEN'} ket_qua_kiem_dinh - Kết quả kiểm định tình trạng hàng hoàn.
+   */
   const handleInspectReturn = async (id, ket_qua_kiem_dinh) => {
     setBusyKey(`inspect-${id}`);
     try {
@@ -330,6 +355,11 @@ export default function StaffPortalPage() {
     }
   };
 
+  /**
+   * Tải tệp ảnh bìa bài viết lên server và gán URL trả về vào state form bài viết.
+   *
+   * @param {File|undefined} file - Tệp hình ảnh người dùng chọn từ input file.
+   */
   const handleUploadArticleCover = async (file) => {
     if (!file) return;
     setBusyKey('art-cover');
@@ -348,10 +378,17 @@ export default function StaffPortalPage() {
     }
   };
 
+  /**
+   * Tạo mới hoặc cập nhật bài viết tin tức/hướng dẫn.
+   * Tự động chuẩn hóa slug không dấu từ tiêu đề nếu nhân viên để trống ô slug.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form bài viết.
+   */
   const handleSaveArticle = async (e) => {
     e.preventDefault();
     setBusyKey('save-article');
     try {
+      // Tự động tạo đường dẫn slug thân thiện SEO từ tiêu đề tiếng Việt khi người dùng không tự nhập
       const slug =
         artForm.duong_dan_slug.trim() ||
         artForm.tieu_de
@@ -376,6 +413,7 @@ export default function StaffPortalPage() {
         await api.post('/staff/articles', { ...artForm, duong_dan_slug: slug });
         showToast('Đã xuất bản bài viết mới!');
       }
+      // Đặt lại form về trạng thái thêm mới sau khi lưu thành công
       setEditingArticleId('');
       setArtForm({
         tieu_de: '',
@@ -393,6 +431,11 @@ export default function StaffPortalPage() {
     }
   };
 
+  /**
+   * Nạp dữ liệu một bài viết hiện có lên form biên tập để chuyển sang chế độ chỉnh sửa.
+   *
+   * @param {object} a - Đối tượng bài viết cần sửa.
+   */
   const handleStartEditArticle = (a) => {
     setEditingArticleId(a.ma_bai_viet);
     setArtForm({
@@ -405,6 +448,11 @@ export default function StaffPortalPage() {
     });
   };
 
+  /**
+   * Xóa mềm bài viết sau khi xác nhận với người dùng và tải lại danh sách.
+   *
+   * @param {string} id - Mã bài viết cần xóa mềm.
+   */
   const handleDeleteArticle = async (id) => {
     if (!window.confirm('Bạn có chắc muốn xóa mềm bài viết này?')) return;
     setBusyKey(`del-art-${id}`);
@@ -419,30 +467,7 @@ export default function StaffPortalPage() {
     }
   };
 
-  const handleAcceptCskh = (roomId) => {
-    if (!socketRef.current) return;
-    socketRef.current.emit('cskh:accept', { roomId, staffName: user?.ho_ten || 'Nhân viên CSKH' });
-    setActiveRoomId(roomId);
-  };
-
-  const handleSendCskhMessage = (e) => {
-    e.preventDefault();
-    const text = cskhInput.trim();
-    if (!text || !activeRoomId || !socketRef.current) return;
-    socketRef.current.emit('chat:message', {
-      roomId: activeRoomId,
-      sender: 'STAFF',
-      text,
-    });
-    setCskhInput('');
-  };
-
-  const handleCloseCskh = (roomId) => {
-    if (!socketRef.current) return;
-    socketRef.current.emit('cskh:close', { roomId });
-    if (activeRoomId === roomId) setActiveRoomId('');
-  };
-
+  // Ánh xạ trạng thái hiện tại của đơn hàng sang nút thao tác bước tiếp theo tương ứng
   const stepMap = {
     CHO_XAC_NHAN: { step: 'CONFIRM', label: 'B1: Xác nhận đủ hàng (CONFIRM)' },
     DA_XAC_NHAN: { step: 'PACK', label: 'B2: Đóng gói & In nhãn (PACK)' },
@@ -450,6 +475,7 @@ export default function StaffPortalPage() {
     DANG_GIAO: { step: 'COMPLETE', label: 'B4: Xác nhận hoàn thành (COMPLETE)' },
   };
 
+  // Lọc danh sách đơn hàng theo trạng thái đang chọn và từ khóa tìm kiếm (mã đơn / tên khách / tên người nhận)
   const filteredOrders = orders.filter((o) => {
     const matchStatus = orderStatusFilter === 'ALL' || o.trang_thai_don_hang === orderStatusFilter;
     const q = orderSearch.trim().toLowerCase();
@@ -461,12 +487,10 @@ export default function StaffPortalPage() {
     return matchStatus && matchQ;
   });
 
-  const activeSession = cskhQueue.find((s) => s.roomId === activeRoomId);
-
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-        {/* Left Runner Navy Command Sidebar */}
+        {/* Thanh điều hướng bên trái (Cổng Staff) */}
         <aside className="rounded-lg border border-neutral-800 bg-brand-navy p-4 text-white lg:col-span-3">
           <div className="border-b border-neutral-800 pb-3">
             <div className="font-mono text-xs font-bold text-brand-orange">CỔNG VẬN HÀNH STAFF</div>
@@ -479,7 +503,6 @@ export default function StaffPortalPage() {
               ['inventory', 'Kho 2 lớp & Audit Log'],
               ['returns', `Kiểm định Đổi trả (${returns.length})`],
               ['articles', `Biên tập Bài viết (${articles.length})`],
-              ['cskh', `CSKH Trực tuyến (${cskhQueue.length})`],
             ].map(([k, lbl]) => (
               <button
                 key={k}
@@ -495,7 +518,9 @@ export default function StaffPortalPage() {
           </nav>
         </aside>
 
+        {/* Nội dung chính theo tab đang chọn */}
         <section className="min-w-0 lg:col-span-9">
+          {/* Tab 1: Xử lý đơn hàng 4 bước & in Pick-list */}
           {tab === 'orders' && (
             <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-2.5">
@@ -620,6 +645,7 @@ export default function StaffPortalPage() {
             </div>
           )}
 
+          {/* Tab 2: Quản lý kho 2 lớp (Nhập kho, Kiểm kê, Tồn thấp, Audit Log) */}
           {tab === 'inventory' && (
             <div className="space-y-5 rounded-lg border border-neutral-200 bg-white p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-3">
@@ -910,6 +936,7 @@ export default function StaffPortalPage() {
             </div>
           )}
 
+          {/* Tab 3: Kiểm định đổi trả & nhập kho lỗi */}
           {tab === 'returns' && (
             <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 text-xs">
               <h1 className="border-b border-neutral-200 pb-2.5 text-base font-black text-brand-navy">
@@ -921,7 +948,9 @@ export default function StaffPortalPage() {
                 </div>
               ) : (
                 returns.map((r) => {
-                  const canInspect = r.trang_thai_yeu_cau === 'DANG_CHO_DUYET' && !r.ket_qua_kiem_dinh;
+                  const canInspect =
+                    r.trang_thai_yeu_cau === 'DANG_CHO_DUYET' &&
+                    (!r.ket_qua_kiem_dinh || r.ket_qua_kiem_dinh === 'CHO_KIEM_TRA');
                   const imageLinks = splitMediaUrls(r.link_anh_part_loi);
                   return (
                     <article key={r.ma_yeu_cau} className="space-y-2.5 rounded border border-neutral-200 p-4">
@@ -1009,6 +1038,7 @@ export default function StaffPortalPage() {
             </div>
           )}
 
+          {/* Tab 4: Biên tập bài viết tin tức & hướng dẫn */}
           {tab === 'articles' && (
             <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 text-xs">
               <h1 className="border-b border-neutral-200 pb-2.5 text-base font-black text-brand-navy">
@@ -1137,138 +1167,6 @@ export default function StaffPortalPage() {
                     </div>
                   </div>
                 ))}
-              </div>
-            </div>
-          )}
-
-          {tab === 'cskh' && (
-            <div className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-2.5">
-                <h1 className="flex items-center gap-2 text-base font-black text-brand-navy">
-                  <Headphones className="h-4 w-4 text-brand-orange" />
-                  Hàng đợi CSKH Trực tuyến (Socket.IO)
-                </h1>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] font-bold ${
-                    cskhConnected ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
-                  }`}
-                >
-                  <span className={`h-2 w-2 rounded-full ${cskhConnected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                  {cskhConnected ? 'Đã kết nối CSKH' : 'Đang kết nối lại...'}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                <div className="space-y-2 lg:col-span-5">
-                  <div className="font-bold text-neutral-600">
-                    Khách hàng đang chờ / đang hỗ trợ ({cskhQueue.length})
-                  </div>
-                  {cskhQueue.length === 0 ? (
-                    <div className="rounded border border-dashed border-neutral-300 bg-neutral-50 p-6 text-center text-neutral-500">
-                      Hiện chưa có khách hàng nào bấm &ldquo;Gặp nhân viên tư vấn&rdquo;.
-                    </div>
-                  ) : (
-                    cskhQueue.map((s) => (
-                      <div
-                        key={s.roomId}
-                        className={`space-y-1.5 rounded border p-3 ${
-                          activeRoomId === s.roomId
-                            ? 'border-brand-orange bg-brand-orangeSoft/50'
-                            : 'border-neutral-200 bg-neutral-50'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <strong className="text-brand-navy">{s.customerName || 'Khách vãng lai'}</strong>
-                          <span className="font-mono text-[10px] text-neutral-500">{s.roomId}</span>
-                        </div>
-                        <div className="text-[11px] text-neutral-600">
-                          {s.assignedStaff ? `Đang phụ trách: ${s.assignedStaff}` : 'Chưa có nhân viên tiếp nhận'}
-                        </div>
-                        <div className="flex gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => handleAcceptCskh(s.roomId)}
-                            className="rounded bg-brand-navy px-2.5 py-1 font-bold text-white hover:bg-brand-orange"
-                          >
-                            {s.assignedStaff ? 'Mở khung chat' : 'Tiếp nhận (cskh:accept)'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleCloseCskh(s.roomId)}
-                            className="rounded border border-neutral-300 bg-white px-2.5 py-1 text-neutral-600 hover:border-red-500 hover:text-red-600"
-                          >
-                            Kết thúc
-                          </button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-
-                <div className="flex h-[420px] flex-col overflow-hidden rounded-md border border-neutral-200 bg-neutral-50 lg:col-span-7">
-                  {activeSession ? (
-                    <>
-                      <div className="flex items-center justify-between border-b border-neutral-200 bg-white px-3.5 py-2.5">
-                        <div>
-                          <strong className="text-brand-navy">{activeSession.customerName}</strong>
-                          <span className="ml-2 font-mono text-[11px] text-neutral-500">
-                            {activeSession.roomId}
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleCloseCskh(activeSession.roomId)}
-                          className="rounded border border-red-300 bg-red-50 px-2.5 py-1 font-bold text-red-700"
-                        >
-                          Kết thúc phiên
-                        </button>
-                      </div>
-                      <div className="flex-1 space-y-2 overflow-y-auto p-3">
-                        {(activeSession.messages || []).map((m, idx) => (
-                          <div
-                            key={idx}
-                            className={`flex ${m.sender === 'STAFF' ? 'justify-end' : 'justify-start'}`}
-                          >
-                            <div
-                              className={`max-w-[80%] rounded-lg px-3 py-2 ${
-                                m.sender === 'STAFF'
-                                  ? 'bg-brand-navy text-white'
-                                  : m.sender === 'BOT_FAQ'
-                                    ? 'border border-amber-200 bg-amber-50 text-neutral-700'
-                                    : 'border border-neutral-200 bg-white text-neutral-900'
-                              }`}
-                            >
-                              <div className="mb-0.5 font-mono text-[10px] opacity-70">{m.sender}</div>
-                              <div>{m.text}</div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                      <form
-                        onSubmit={handleSendCskhMessage}
-                        className="flex items-center gap-2 border-t border-neutral-200 bg-white p-2.5"
-                      >
-                        <input
-                          type="text"
-                          value={cskhInput}
-                          onChange={(e) => setCskhInput(e.target.value)}
-                          placeholder="Nhập phản hồi tới khách hàng..."
-                          className="flex-1 rounded border border-neutral-300 px-3 py-1.5 focus:border-brand-navy focus:outline-none"
-                        />
-                        <button
-                          type="submit"
-                          className="inline-flex items-center gap-1 rounded bg-brand-orange px-3.5 py-1.5 font-bold text-white hover:bg-brand-orangeHover"
-                        >
-                          <Send className="h-3.5 w-3.5" /> Gửi
-                        </button>
-                      </form>
-                    </>
-                  ) : (
-                    <div className="flex flex-1 items-center justify-center p-6 text-center text-neutral-500">
-                      Chọn một khách hàng trong hàng đợi bên trái và bấm &ldquo;Tiếp nhận&rdquo; để bắt đầu tư vấn trực tiếp.
-                    </div>
-                  )}
-                </div>
               </div>
             </div>
           )}

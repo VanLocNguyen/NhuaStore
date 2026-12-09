@@ -1,8 +1,0 @@
-{
-  "name": "Nhựa Store — Tự Động Nối Prototype (Desktop + Mobile)",
-  "id": "nhua-store-prototype-linker-local",
-  "api": "1.0.0",
-  "main": "code.js",
-  "editorType": ["figma"],
-  "documentAccess": "dynamic-page"
-}

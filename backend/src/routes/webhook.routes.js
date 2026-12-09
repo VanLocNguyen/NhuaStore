@@ -1,3 +1,10 @@
+/**
+ * @fileoverview Tuyến đường (Routes) tiếp nhận Webhook / IPN từ bên thứ ba (MoMo, GHN, GHTK).
+ * Mount tại `/api/webhooks`. Không dùng JWT người dùng mà xác thực bằng chữ ký HMAC / Webhook Secret.
+ * Mọi cập nhật trạng thái đơn hàng đều dùng transaction + row-level lock (`FOR UPDATE`) và state guard
+ * để đảm bảo idempotency và không hồi sinh đơn hàng đã hủy.
+ */
+
 const express = require('express');
 const db = require('../config/db');
 const { ORDER_STATUS, PAYMENT_STATUS, ORDER_TYPE } = require('../config/constants');
@@ -8,20 +15,26 @@ const { sendSuccess, sendError } = require('../utils/response');
 const router = express.Router();
 
 /**
- * POST /api/webhooks/momo — Nhận IPN từ MoMo (Thanh toán đơn thường, Đặt cọc Pre-order & Tất toán Pre-order)
- * Có state guard, idempotency và kiểm tra số tiền chống replay/resurrect đơn đã hủy.
+ * POST /api/webhooks/momo
+ * Tiếp nhận IPN (Instant Payment Notification) từ cổng thanh toán MoMo cho 3 luồng:
+ * 1) Thanh toán toàn bộ đơn hàng thường, 2) Đặt cọc Pre-order, 3) Tất toán phần còn lại Pre-order.
+ * Không dùng JWT; xác thực bằng chữ ký HMAC (`verifyIpnSignature`).
+ * Luôn trả về HTTP 204 theo đặc tả MoMo sau khi xử lý thành công hoặc bỏ qua an toàn.
  */
 router.post('/momo', async (req, res, next) => {
   try {
     const body = req.body || {};
+    // Bước 1: Xác thực chữ ký IPN từ MoMo để chống giả mạo request
     if (!verifyIpnSignature(body)) {
       return sendError(res, 'Chữ ký IPN MoMo không hợp lệ.', 400);
     }
 
+    // Chỉ xử lý ghi nhận thanh toán khi resultCode === 0 (giao dịch thành công)
     if (Number(body.resultCode) !== 0) {
       return sendSuccess(res, null, 'Giao dịch MoMo chưa thành công.');
     }
 
+    // Bước 2: Giải mã extraData (Base64 JSON) và tách mã hiển thị gốc từ orderId của MoMo
     let extra = {};
     try {
       if (body.extraData) {
@@ -36,6 +49,7 @@ router.post('/momo', async (req, res, next) => {
     const baseDisplayCode = rawOrderId.replace(/-(?:SETTLE|RETRY)(?:-\d+)?$/, '');
     const paidAmount = Number(body.amount || 0);
 
+    // Bước 3: Khóa dòng đơn hàng trong transaction để cập nhật trạng thái an toàn
     await db.withTransaction(async (client) => {
       const { rows } = await client.query(
         `SELECT * FROM don_hang WHERE ma_hien_thi = $1 FOR UPDATE`,
@@ -51,6 +65,7 @@ router.post('/momo', async (req, res, next) => {
         return;
       }
 
+      // Nhánh A: Tất toán phần tiền còn lại của đơn Pre-order
       if (isSettle) {
         // Chỉ tất toán khi đơn đang ở CHO_TAT_TOAN (idempotent nếu IPN gọi lại)
         if (order.trang_thai_don_hang !== ORDER_STATUS.WAITING_SETTLEMENT) {
@@ -69,6 +84,7 @@ router.post('/momo', async (req, res, next) => {
           momo: { type: 'PREORDER_SETTLE', transId: String(body.transId), amount: paidAmount },
         };
 
+        // Cập nhật đơn sang DA_THANH_TOAN + CHO_XAC_NHAN và xóa hạn thanh toán/tất toán
         await client.query(
           `UPDATE don_hang
            SET trang_thai_thanh_toan = $1,
@@ -91,7 +107,7 @@ router.post('/momo', async (req, res, next) => {
         return;
       }
 
-      // Thanh toán đơn mới hoặc đặt cọc Pre-order: chỉ áp dụng khi đang CHO_THANH_TOAN
+      // Nhánh B: Thanh toán đơn mới hoặc đặt cọc Pre-order: chỉ áp dụng khi đang CHO_THANH_TOAN
       if (order.trang_thai_don_hang !== ORDER_STATUS.PENDING_PAYMENT) {
         return;
       }
@@ -100,6 +116,7 @@ router.post('/momo', async (req, res, next) => {
         order.loai_don_hang === ORDER_TYPE.PRE_ORDER &&
         order.trang_thai_thanh_toan === PAYMENT_STATUS.UNPAID;
 
+      // Đối chiếu số tiền MoMo báo về với số tiền kỳ vọng của đơn hàng
       if (isPreOrderDeposit) {
         if (paidAmount <= 0 || paidAmount > Math.round(Number(order.tong_thanh_toan || 0))) {
           console.warn(`[MoMo IPN] Số tiền đặt cọc không hợp lệ: ${paidAmount}`);
@@ -113,6 +130,7 @@ router.post('/momo', async (req, res, next) => {
         }
       }
 
+      // Xác định trạng thái kế tiếp và ghi nhật ký lịch sử giao dịch MoMo
       const nextPaymentStatus = isPreOrderDeposit ? PAYMENT_STATUS.DEPOSITED : PAYMENT_STATUS.PAID;
       const nextOrderStatus = isPreOrderDeposit ? ORDER_STATUS.DEPOSITED : ORDER_STATUS.PENDING_CONFIRM;
       const note = isPreOrderDeposit
@@ -160,11 +178,15 @@ router.post('/momo', async (req, res, next) => {
 });
 
 /**
- * POST /api/webhooks/shipping/:carrier — Nhận Webhook GHN / GHTK (Quy trình 2.5.9)
- * Có xác thực webhook secret & state guard (không hồi sinh đơn hủy / không reset ngày hoàn thành).
+ * POST /api/webhooks/shipping/:carrier
+ * Tiếp nhận Webhook cập nhật hành trình giao hàng từ GHN hoặc GHTK (Quy trình 2.5.9).
+ * Không dùng JWT; xác thực bằng secret riêng của từng hãng (`verifyShippingWebhookSecret`).
+ * Khi giao thành công (`isDelivered`) trên đơn đang giao (`DANG_GIAO`), tự động chuyển đơn sang
+ * `HOAN_THANH`, đánh dấu đã thanh toán và ghi nhận mốc `ngay_hoan_thanh` (phục vụ BR-07 đổi trả 7 ngày).
  */
 router.post('/shipping/:carrier', async (req, res, next) => {
   try {
+    // Bước 1: Kiểm tra hãng vận chuyển hợp lệ và xác thực Webhook secret
     const carrier = String(req.params.carrier || '').toUpperCase();
     if (!['GHN', 'GHTK'].includes(carrier)) {
       return sendError(res, 'Đơn vị vận chuyển không hợp lệ (chỉ hỗ trợ GHN hoặc GHTK).', 400);
@@ -174,11 +196,13 @@ router.post('/shipping/:carrier', async (req, res, next) => {
       return sendError(res, 'Xác thực Webhook vận chuyển thất bại.', 401);
     }
 
+    // Bước 2: Chuẩn hóa mã vận đơn và trạng thái giao hàng từ payload riêng của GHN/GHTK
     const { trackingCode, isDelivered, rawStatus } = normalizeWebhookStatus(carrier, req.body);
     if (!trackingCode) {
       return sendError(res, 'Thiếu mã vận đơn trong payload Webhook.', 400);
     }
 
+    // Bước 3: Khóa đơn hàng theo mã vận đơn và cập nhật trạng thái / nhật ký hành trình
     await db.withTransaction(async (client) => {
       const { rows } = await client.query(
         `SELECT * FROM don_hang WHERE ma_van_don_buu_cuc = $1 FOR UPDATE`,
@@ -199,6 +223,7 @@ router.post('/shipping/:carrier', async (req, res, next) => {
         at: new Date().toISOString(),
       };
 
+      // Chỉ chốt hoàn thành đơn khi webhook báo đã giao và đơn đang ở trạng thái DANG_GIAO
       if (isDelivered && order.trang_thai_don_hang === ORDER_STATUS.SHIPPING) {
         await client.query(
           `UPDATE don_hang
@@ -212,6 +237,7 @@ router.post('/shipping/:carrier', async (req, res, next) => {
           [ORDER_STATUS.COMPLETED, PAYMENT_STATUS.PAID, JSON.stringify([entry]), order.ma_don_hang]
         );
       } else {
+        // Các trạng thái trung gian: chỉ nối thêm bản ghi vào lịch sử trạng thái
         await client.query(
           `UPDATE don_hang
            SET lich_su_trang_thai = lich_su_trang_thai || $1::jsonb,

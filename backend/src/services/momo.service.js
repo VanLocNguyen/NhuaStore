@@ -1,6 +1,17 @@
+/**
+ * Dịch vụ tích hợp cổng thanh toán MoMo API v2.
+ * Hỗ trợ ký HMAC-SHA256, khởi tạo liên kết thanh toán (đơn thường, cọc Pre-order, tất toán),
+ * xác thực chữ ký IPN webhook từ MoMo và gọi API hoàn tiền giao dịch.
+ */
 const crypto = require('crypto');
 const axios = require('axios');
 
+/**
+ * Đọc và kiểm tra tính đầy đủ của các biến môi trường cấu hình MoMo,
+ * đồng thời suy ra `redirectUrl` và `ipnUrl` phù hợp theo môi trường triển khai.
+ *
+ * @returns {{partnerCode: string, accessKey: string, secretKey: string, endpoint: string, redirectUrl: string, ipnUrl: string}}
+ */
 function ensureMoMoConfig() {
   const { MOMO_PARTNER_CODE, MOMO_ACCESS_KEY, MOMO_SECRET_KEY, MOMO_ENDPOINT } = process.env;
   if (!MOMO_PARTNER_CODE || !MOMO_ACCESS_KEY || !MOMO_SECRET_KEY) {
@@ -21,18 +32,35 @@ function ensureMoMoConfig() {
   };
 }
 
+/**
+ * Tạo chữ ký điện tử HMAC-SHA256 dạng hex theo chuẩn tài liệu MoMo v2.
+ *
+ * @param {string} rawSignature - Chuỗi tham số đã sắp xếp theo thứ tự bảng chữ cái của MoMo.
+ * @param {string} secretKey - Khóa bí mật `MOMO_SECRET_KEY`.
+ * @returns {string} Chữ ký hex 64 ký tự.
+ */
 function signHmacSha256(rawSignature, secretKey) {
   return crypto.createHmac('sha256', secretKey).update(rawSignature).digest('hex');
 }
 
 /**
  * Tạo liên kết thanh toán MoMo API v2 (hỗ trợ cả thanh toán đơn thường, đặt cọc Pre-order & tất toán).
+ *
+ * @param {object} params - Thông tin giao dịch cần thanh toán.
+ * @param {string} params.orderId - Mã đơn hàng duy nhất gửi sang MoMo.
+ * @param {string} params.requestId - Mã yêu cầu duy nhất cho lần tạo thanh toán.
+ * @param {number|string} params.amount - Số tiền thanh toán (VNĐ).
+ * @param {string} params.orderInfo - Mô tả ngắn hiển thị trên màn hình ví MoMo.
+ * @param {any} [params.extraData=''] - Dữ liệu bổ sung (sẽ được JSON.stringify và mã hóa Base64).
+ * @returns {Promise<object>} Phản hồi từ MoMo API (chứa `payUrl`, `resultCode`, `message`, ...).
  */
 async function createPayment({ orderId, requestId, amount, orderInfo, extraData = '' }) {
   const cfg = ensureMoMoConfig();
   const requestType = 'captureWallet';
+  // Mã hóa Base64 dữ liệu mở rộng để mang theo ngữ cảnh đơn hàng qua IPN callback
   const encodedExtra = extraData ? Buffer.from(JSON.stringify(extraData)).toString('base64') : '';
 
+  // Ghép chuỗi rawSignature đúng thứ tự khóa quy định bởi MoMo API v2
   const rawSignature = [
     `accessKey=${cfg.accessKey}`,
     `amount=${amount}`,
@@ -71,6 +99,9 @@ async function createPayment({ orderId, requestId, amount, orderInfo, extraData 
 
 /**
  * Xác thực chữ ký IPN callback từ MoMo để đảm bảo toàn vẹn thanh toán.
+ *
+ * @param {object} body - Payload JSON nhận được từ webhook IPN của MoMo.
+ * @returns {boolean} `true` nếu chữ ký hợp lệ khớp với chữ ký tính lại bằng secretKey.
  */
 function verifyIpnSignature(body) {
   const cfg = ensureMoMoConfig();
@@ -96,6 +127,14 @@ function verifyIpnSignature(body) {
 
 /**
  * Gọi API hoàn tiền MoMo (Quy trình 2.5.5 hủy đơn online & 2.5.6 Admin duyệt hoàn tiền đổi trả).
+ *
+ * @param {object} params - Thông tin giao dịch cần hoàn tiền.
+ * @param {string} params.orderId - Mã đơn hoàn tiền gửi sang MoMo.
+ * @param {string} params.requestId - Mã yêu cầu duy nhất cho giao dịch hoàn.
+ * @param {number|string} params.amount - Số tiền cần hoàn trả (VNĐ).
+ * @param {number|string} params.transId - Mã giao dịch gốc (`transId`) của MoMo.
+ * @param {string} params.description - Lý do hoàn tiền.
+ * @returns {Promise<object>} Kết quả phản hồi từ API hoàn tiền MoMo.
  */
 async function refundPayment({ orderId, requestId, amount, transId, description }) {
   const cfg = ensureMoMoConfig();

@@ -1,3 +1,10 @@
+/**
+ * @file ComparePage.jsx
+ * @description Trang So sánh mô hình (`/so-sanh`), cho phép đối chiếu tối đa 3 sản phẩm cùng lúc.
+ * Gồm biểu đồ cột đối chiếu chiều cao trực quan (cm), bảng thông số kỹ thuật chi tiết
+ * kèm chế độ lọc "Chỉ hiện điểm khác biệt", và nút Mua ngay/Đặt cọc/Thêm giỏ trực tiếp.
+ */
+
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Scale, X } from 'lucide-react';
@@ -13,6 +20,10 @@ import {
   DIFFICULTY_LABELS,
 } from '../utils/format';
 
+/**
+ * Component trang So sánh sản phẩm, tải dữ liệu từ API `/products/compare` dựa theo `compareIds`.
+ * @returns {JSX.Element} Biểu đồ đối chiếu chiều cao và bảng so sánh thông số kỹ thuật.
+ */
 export default function ComparePage() {
   const { compareIds, toggleCompare, setCompareIds, addToCart, setBuyNowItem } = useCart();
   const { isAuthenticated } = useAuth();
@@ -22,6 +33,7 @@ export default function ComparePage() {
   const [onlyDiff, setOnlyDiff] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  // Tải thông tin chi tiết của các sản phẩm đang nằm trong danh sách so sánh
   useEffect(() => {
     if (!compareIds.length) {
       setItems([]);
@@ -46,6 +58,11 @@ export default function ComparePage() {
     };
   }, [compareIds]);
 
+  /**
+   * Đặt sản phẩm vào chế độ "Mua ngay" (số lượng 1) và điều hướng sang Checkout
+   * (hoặc trang Đăng nhập kèm redirect nếu chưa đăng nhập).
+   * @param {Object} product - Sản phẩm người dùng chọn mua ngay/đặt cọc.
+   */
   const handleQuickBuy = (product) => {
     setBuyNowItem({ ...product, so_luong: 1 });
     if (!isAuthenticated) {
@@ -55,8 +72,10 @@ export default function ComparePage() {
     navigate('/checkout?mode=buy-now');
   };
 
+  // Xác định mốc chiều cao lớn nhất (tối thiểu 24 cm) để chia tỉ lệ cho biểu đồ cột
   const maxH = Math.max(...items.map((i) => Number(i.chieu_cao_cm || 0)), 24);
 
+  // Cấu hình các hàng thông số cần đối chiếu; lọc bỏ hàng giống nhau hoàn toàn khi bật `onlyDiff`
   const specRows = [
     { label: 'Thương hiệu', fn: (i) => i.ten_thuong_hieu || '—' },
     { label: 'Danh mục', fn: (i) => i.ten_danh_muc || '—' },

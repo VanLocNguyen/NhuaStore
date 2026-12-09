@@ -1,24 +1,24 @@
+/**
+ * Điểm khởi chạy chính (entry point) của Backend Nhựa Store.
+ * Tạo HTTP server từ ứng dụng Express, tự động khởi tạo/kiểm tra CSDL (nếu bật AUTO_INIT_DB)
+ * và kích hoạt các tiến trình chạy ngầm (cron jobs).
+ */
 require('dotenv').config();
 const http = require('http');
-const { Server } = require('socket.io');
 const app = require('./app');
-const { initChatSocket } = require('./services/chat.service');
 const { startCronJobs } = require('./jobs/cron.jobs');
 const { ensureDatabaseReady } = require('./scripts/initDb');
 
 const PORT = Number(process.env.PORT || 5000);
 const server = http.createServer(app);
 
-const io = new Server(server, {
-  cors: {
-    origin: process.env.FRONTEND_URL || process.env.RENDER_EXTERNAL_URL || true,
-    methods: ['GET', 'POST'],
-    credentials: true,
-  },
-});
-
-initChatSocket(io);
-
+/**
+ * Kiểm tra và khởi tạo cơ sở dữ liệu với cơ chế thử lại khi kết nối thất bại
+ * (hữu ích khi container/cloud DB chưa sẵn sàng ngay lúc server khởi động).
+ *
+ * @param {number} [retries=5] - Số lần thử lại tối đa trước khi dừng.
+ * @returns {Promise<void>}
+ */
 async function bootstrapDatabaseWithRetry(retries = 5) {
   for (let attempt = 1; attempt <= retries; attempt += 1) {
     try {
@@ -27,6 +27,7 @@ async function bootstrapDatabaseWithRetry(retries = 5) {
       return;
     } catch (err) {
       console.error(`[Nhựa Store DB] Lần thử ${attempt}/${retries} thất bại:`, err.message);
+      // Chờ 3 giây trước khi thử kết nối lại ở lượt tiếp theo
       if (attempt < retries) {
         await new Promise((r) => setTimeout(r, 3000));
       }
@@ -34,6 +35,7 @@ async function bootstrapDatabaseWithRetry(retries = 5) {
   }
 }
 
+// Lắng nghe kết nối HTTP và khởi động các tác vụ nền theo cấu hình môi trường
 server.listen(PORT, () => {
   console.log(`[Nhựa Store Backend] Đang chạy tại http://localhost:${PORT}`);
   if (process.env.AUTO_INIT_DB === 'true') {

@@ -1,3 +1,12 @@
+/**
+ * @file CheckoutPage.jsx
+ * @description Trang thanh toán & đặt cọc Pre-order của Nhựa Store.
+ * Hỗ trợ 2 chế độ: thanh toán từ Giỏ hàng (`CART`) và Mua ngay (`BUY_NOW`),
+ * tự động tách đơn độc lập giữa hàng có sẵn (`IN_STOCK`) và hàng đặt trước (`PRE_ORDER`),
+ * quản lý địa chỉ giao hàng 2 cấp, tính phí vận chuyển GHN/GHTK, áp mã giảm giá theo hạng thành viên,
+ * xác thực OTP 6 số cho đơn COD trên 3.000.000đ và đếm ngược 20 phút thanh toán MoMo.
+ */
+
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Clock } from 'lucide-react';
@@ -6,6 +15,13 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { formatVnd, getEffectivePrice, getPreOrderDeposit, TIER_RANK } from '../utils/format';
 
+/**
+ * Component trang Thanh toán đơn hàng.
+ * Yêu cầu người dùng đã đăng nhập; tính toán chi phí, chiết khấu và tiền cọc khớp với backend
+ * trước khi gọi `POST /orders/checkout`.
+ *
+ * @returns {JSX.Element} Giao diện biểu mẫu thanh toán hoặc màn hình kết quả tạo đơn.
+ */
 export default function CheckoutPage() {
   const [searchParams] = useSearchParams();
   const mode = searchParams.get('mode') === 'buy-now' ? 'BUY_NOW' : 'CART';
@@ -14,6 +30,7 @@ export default function CheckoutPage() {
   const { user, isAuthenticated } = useAuth();
   const { cartItems, buyNowItem, setBuyNowItem, fetchServerCart, showToast } = useCart();
 
+  // State quản lý danh sách & form thêm mới địa chỉ giao hàng 2 cấp
   const [addresses, setAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [showNewAddr, setShowNewAddr] = useState(false);
@@ -25,6 +42,7 @@ export default function CheckoutPage() {
     tinh_thanh_pho: 'TP. Hồ Chí Minh',
   });
 
+  // State vận chuyển, mã giảm giá (voucher), phương thức thanh toán và ghi chú
   const [carrier, setCarrier] = useState('GHN');
   const [shippingFee, setShippingFee] = useState(30000);
   const [coupons, setCoupons] = useState([]);
@@ -33,10 +51,11 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState('MOMO');
   const [note, setNote] = useState('');
 
-  // Rule 2.5.3: COD > 3.000.000đ requires 6-digit OTP (XAC_NHAN_COD)
+  // Quy tắc 2.5.3: Đơn COD vượt 3.000.000đ bắt buộc xác thực OTP 6 số (loại XAC_NHAN_COD)
   const [codOtpCode, setCodOtpCode] = useState('');
   const [codOtpSent, setCodOtpSent] = useState(false);
 
+  // State tiến trình đặt hàng và màn hình kết quả + đếm ngược thanh toán MoMo (20 phút)
   const [submitting, setSubmitting] = useState(false);
   const [resultData, setResultData] = useState(null);
   const [momoCountdown, setMomoCountdown] = useState(20 * 60);
@@ -44,6 +63,7 @@ export default function CheckoutPage() {
   // Chế độ BUY_NOW tuyệt đối không fallback sang cartItems để tránh đặt nhầm giỏ hàng
   const items = mode === 'BUY_NOW' ? (buyNowItem ? [buyNowItem] : []) : cartItems;
 
+  // Tách danh sách sản phẩm thành nhóm hàng có sẵn (IN_STOCK) và đặt trước (PRE_ORDER)
   const inStockItems = useMemo(
     () => items.filter((i) => !i.la_pre_order && i.trang_thai_hang !== 'PRE_ORDER'),
     [items]
@@ -58,6 +78,7 @@ export default function CheckoutPage() {
   const isSplitOrder = hasInStock && hasPreOrder;
   const totalQty = items.reduce((s, i) => s + Number(i.so_luong || 1), 0);
 
+  // Kiểm tra trạng thái đăng nhập và tải song song sổ địa chỉ + danh sách voucher khả dụng
   useEffect(() => {
     if (!isAuthenticated) {
       const target = mode === 'BUY_NOW' ? '/checkout?mode=buy-now' : '/checkout';
@@ -70,16 +91,19 @@ export default function CheckoutPage() {
     ]).then(([addrRes, cpRes]) => {
       const list = addrRes.data?.data || [];
       setAddresses(list);
+      // Ưu tiên chọn sẵn địa chỉ mặc định của khách hàng
       const def = list.find((a) => a.la_dia_chi_mac_dinh) || list[0];
       if (def) setSelectedAddressId(def.ma_dia_chi);
       setCoupons(cpRes.data?.data || []);
     });
   }, [isAuthenticated, navigate, mode]);
 
+  // Đơn có sản phẩm Pre-order bắt buộc đặt cọc qua ví MoMo (không cho phép COD)
   useEffect(() => {
     if (hasPreOrder) setPaymentMethod('MOMO');
   }, [hasPreOrder]);
 
+  // Tính tạm tính tiền hàng riêng cho từng nhóm đơn và tổng cộng
   const inStockSubtotal = inStockItems.reduce(
     (s, i) => s + getEffectivePrice(i) * Number(i.so_luong || 1),
     0
@@ -90,6 +114,7 @@ export default function CheckoutPage() {
   );
   const subtotal = inStockSubtotal + preOrderSubtotal;
 
+  // Gọi API ước tính phí vận chuyển mỗi khi địa chỉ, hãng vận chuyển hoặc tổng đơn thay đổi
   useEffect(() => {
     if (!selectedAddressId || items.length === 0) return;
     api
@@ -106,6 +131,7 @@ export default function CheckoutPage() {
       .catch(() => setShippingFee(30000));
   }, [selectedAddressId, carrier, totalQty, subtotal, items.length]);
 
+  // Khởi chạy bộ đếm ngược 20 phút giữ tồn kho khi đơn hàng có liên kết thanh toán MoMo
   useEffect(() => {
     if (!resultData?.momoPayments?.length) return undefined;
     const t = setInterval(() => {
@@ -121,6 +147,13 @@ export default function CheckoutPage() {
   const couponTierEligible =
     !selectedCoupon || userTierRank >= (TIER_RANK[selectedCoupon.hang_ap_dung] ?? 0);
 
+  /**
+   * Tính số tiền được giảm của mã voucher hiện tại trên một nhóm đơn cụ thể.
+   * Hỗ trợ 3 loại voucher: `PHAN_TRAM`, `SO_TIEN_CO_DINH` và `FREESHIP`.
+   *
+   * @param {number} groupSubtotal - Tiền hàng của nhóm đơn (IN_STOCK hoặc PRE_ORDER).
+   * @returns {number} Số tiền giảm giá hợp lệ (VNĐ).
+   */
   const computeGroupDiscount = (groupSubtotal) => {
     if (!selectedCoupon || !couponTierEligible) return 0;
     if (groupSubtotal < Number(selectedCoupon.don_hang_toi_thieu || 0)) return 0;
@@ -131,6 +164,7 @@ export default function CheckoutPage() {
     return 0;
   };
 
+  // Phân bổ voucher duy nhất 1 lần: ưu tiên áp vào đơn IN_STOCK trước, nếu chưa áp được mới xét đơn PRE_ORDER
   let voucherUsed = false;
   let inStockDiscount = 0;
   let preOrderDiscount = 0;
@@ -149,6 +183,7 @@ export default function CheckoutPage() {
     }
   }
 
+  // Tổng hợp phí ship (tách 2 đơn sẽ tính phí ship riêng từng đơn), tổng thanh toán và số tiền cọc MoMo
   const totalShippingFee = (hasInStock ? shippingFee : 0) + (hasPreOrder ? shippingFee : 0);
   const discount = inStockDiscount + preOrderDiscount;
   const inStockTotal = hasInStock ? Math.max(0, inStockSubtotal + shippingFee - inStockDiscount) : 0;
@@ -161,8 +196,13 @@ export default function CheckoutPage() {
   const preOrderDepositDue = hasPreOrder ? Math.min(preOrderTotal, rawPreOrderDeposit) : 0;
   const momoPayNow = inStockTotal + preOrderDepositDue;
 
+  // Kiểm tra điều kiện bắt buộc nhập OTP cho đơn COD > 3.000.000đ
   const needsCodOtp = !hasPreOrder && paymentMethod === 'COD' && grandTotal > 3000000;
 
+  /**
+   * Áp dụng mã voucher do người dùng nhập tay vào ô input.
+   * Kiểm tra nhanh hạng thành viên tối thiểu trước khi kích hoạt mã.
+   */
   const handleApplyManualVoucher = () => {
     const code = manualVoucherInput.trim().toUpperCase();
     if (!code) {
@@ -178,6 +218,12 @@ export default function CheckoutPage() {
     showToast(`Đã áp dụng mã ${code}`);
   };
 
+  /**
+   * Thêm mới địa chỉ giao hàng 2 cấp qua `POST /addresses`, tự động chọn địa chỉ vừa tạo
+   * và đặt làm mặc định nếu đây là địa chỉ đầu tiên của khách hàng.
+   *
+   * @param {React.FormEvent} e - Sự kiện submit form địa chỉ mới.
+   */
   const handleCreateAddress = async (e) => {
     e.preventDefault();
     try {
@@ -192,6 +238,9 @@ export default function CheckoutPage() {
     }
   };
 
+  /**
+   * Yêu cầu hệ thống gửi mã OTP 6 số loại `XAC_NHAN_COD` về Email cho đơn COD > 3.000.000đ.
+   */
   const handleRequestCodOtp = async () => {
     try {
       await api.post('/auth/request-otp', { loai: 'XAC_NHAN_COD' });
@@ -202,6 +251,11 @@ export default function CheckoutPage() {
     }
   };
 
+  /**
+   * Kiểm tra điều kiện hợp lệ (địa chỉ giao hàng, OTP COD nếu cần) và gọi `POST /orders/checkout`.
+   * Sau khi tạo đơn thành công sẽ đồng bộ lại giỏ hàng từ server (hoặc xóa phiên Mua ngay)
+   * và chuyển sang giao diện kết quả đơn hàng.
+   */
   const handlePlaceOrder = async () => {
     if (!selectedAddressId) {
       showToast('Vui lòng chọn hoặc thêm địa chỉ giao hàng');
@@ -214,6 +268,7 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
     try {
+      // Đóng gói payload; ở chế độ CART backend sẽ tự đọc danh sách sản phẩm trong DB giỏ hàng
       const payload = {
         mode,
         items:
@@ -229,6 +284,7 @@ export default function CheckoutPage() {
       };
       const res = await api.post('/orders/checkout', payload);
       setResultData(res.data.data);
+      // Làm mới giỏ hàng hoặc dọn trạng thái Buy Now sau khi đặt đơn thành công
       if (mode === 'CART') await fetchServerCart();
       else setBuyNowItem(null);
       showToast('Tạo đơn hàng thành công!');
@@ -239,7 +295,7 @@ export default function CheckoutPage() {
     }
   };
 
-  // RESULT VIEW (MoMo 20-min countdown or COD Confirmed)
+  // Màn hình kết quả sau khi khởi tạo đơn hàng thành công (kèm đồng hồ đếm ngược MoMo 20 phút)
   if (resultData) {
     const orders = resultData.orders || [];
     const momoPayments = resultData.momoPayments || [];
@@ -584,7 +640,7 @@ export default function CheckoutPage() {
               </section>
             </div>
 
-            {/* Right Summary */}
+            {/* Cột phải: Tóm tắt đơn hàng, chọn voucher và nút xác nhận thanh toán */}
             <aside className="lg:col-span-5">
               <div className="space-y-4 rounded-md border border-neutral-200 bg-neutral-50 p-4">
                 <h2 className="border-b border-neutral-200 pb-2 text-xs font-black uppercase tracking-wider text-brand-navy">
@@ -613,7 +669,7 @@ export default function CheckoutPage() {
                   })}
                 </div>
 
-                {/* Voucher manual input + quick picker */}
+                {/* Nhập mã giảm giá thủ công và chọn nhanh voucher từ hệ thống */}
                 <div className="space-y-2 border-t border-neutral-200 pt-3">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-brand-navy">Mã giảm giá (Voucher)</span>

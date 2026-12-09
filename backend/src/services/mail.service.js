@@ -1,13 +1,36 @@
+/**
+ * Dịch vụ gửi email qua giao thức SMTP (sử dụng Nodemailer).
+ * Phục vụ các luồng gửi mã OTP xác thực/khôi phục mật khẩu/COD giá trị cao,
+ * gửi thông báo nhắc tất toán đơn Pre-order về kho và cảnh báo tồn kho thấp cho nội bộ.
+ */
 const nodemailer = require('nodemailer');
 
+// Bộ nhớ đệm singleton cho đối tượng transporter để tái sử dụng kết nối SMTP
 let transporter = null;
 
+/**
+ * Khởi tạo (lười) và trả về đối tượng Nodemailer transporter từ biến môi trường SMTP.
+ * Ném lỗi 503 nếu chưa cấu hình đầy đủ thông số SMTP hoặc vẫn để giá trị mẫu (placeholder).
+ *
+ * @returns {import('nodemailer').Transporter} Đối tượng transporter sẵn sàng gửi email.
+ */
 function getTransporter() {
   if (transporter) return transporter;
 
   const { SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS } = process.env;
-  if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
-    throw new Error('Thiếu cấu hình SMTP (SMTP_HOST, SMTP_USER, SMTP_PASS) trong file .env');
+  // Phát hiện trường hợp quên cấu hình hoặc vẫn giữ nguyên giá trị mẫu trong .env
+  const isPlaceholder =
+    !SMTP_HOST ||
+    !SMTP_USER ||
+    !SMTP_PASS ||
+    String(SMTP_USER).includes('your_email') ||
+    String(SMTP_PASS).includes('your_app_password');
+  if (isPlaceholder) {
+    const err = new Error(
+      'Chưa cấu hình SMTP Email (SMTP_HOST, SMTP_USER, SMTP_PASS) trong biến môi trường để gửi mã OTP.'
+    );
+    err.statusCode = 503;
+    throw err;
   }
 
   transporter = nodemailer.createTransport({
@@ -23,6 +46,16 @@ function getTransporter() {
   return transporter;
 }
 
+/**
+ * Gửi email chứa mã OTP 6 chữ số cho người dùng (đăng ký, quên mật khẩu hoặc xác nhận COD).
+ *
+ * @param {object} params - Thông tin gửi email OTP.
+ * @param {string} params.to - Địa chỉ email người nhận.
+ * @param {string} [params.fullName] - Họ tên hiển thị trong lời chào.
+ * @param {string} params.otpCode - Mã OTP 6 chữ số cần gửi.
+ * @param {string} [params.purpose='Xác thực tài khoản'] - Mục đích sử dụng mã OTP.
+ * @returns {Promise<void>}
+ */
 async function sendOtpEmail({ to, fullName, otpCode, purpose = 'Xác thực tài khoản' }) {
   const mailer = getTransporter();
   const from = process.env.SMTP_FROM || process.env.SMTP_USER;
@@ -47,6 +80,17 @@ async function sendOtpEmail({ to, fullName, otpCode, purpose = 'Xác thực tài
   });
 }
 
+/**
+ * Gửi email thông báo hàng Pre-order đã về kho và nhắc khách hàng tất toán phần tiền còn lại trong 7 ngày.
+ *
+ * @param {object} params - Thông tin đơn Pre-order cần nhắc tất toán.
+ * @param {string} params.to - Email khách hàng.
+ * @param {string} params.fullName - Họ tên khách hàng.
+ * @param {string} params.orderCode - Mã hiển thị đơn hàng.
+ * @param {number|string} params.remainingAmount - Số tiền còn lại cần tất toán (VNĐ).
+ * @param {string|Date} params.deadline - Thời hạn chót để hoàn tất thanh toán.
+ * @returns {Promise<void>}
+ */
 async function sendPreOrderReminderEmail({ to, fullName, orderCode, remainingAmount, deadline }) {
   const mailer = getTransporter();
   const from = process.env.SMTP_FROM || process.env.SMTP_USER;
@@ -66,9 +110,18 @@ async function sendPreOrderReminderEmail({ to, fullName, orderCode, remainingAmo
   });
 }
 
+/**
+ * Gửi email bảng tổng hợp cảnh báo các sản phẩm chạm ngưỡng tồn kho khả dụng thấp cho Staff/Admin.
+ *
+ * @param {object} params - Dữ liệu gửi cảnh báo tồn kho.
+ * @param {string} params.to - Địa chỉ email nhân viên/quản trị viên nhận cảnh báo.
+ * @param {Array<{ten_san_pham: string, so_luong_kha_dung: number, so_luong_ton_kho: number}>} params.items - Danh sách sản phẩm sắp hết hàng.
+ * @returns {Promise<void>}
+ */
 async function sendLowStockAlertEmail({ to, items }) {
   const mailer = getTransporter();
   const from = process.env.SMTP_FROM || process.env.SMTP_USER;
+  // Dựng các dòng bảng HTML cho từng sản phẩm tồn kho thấp
   const rowsHtml = items
     .map(
       (p) =>

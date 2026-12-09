@@ -1,3 +1,9 @@
+/**
+ * @fileoverview Tuyến đường (Routes) công khai tra cứu, lọc, so sánh và xem chi tiết sản phẩm.
+ * Mount tại `/api/products`. Hỗ trợ tìm kiếm tiếng Việt không dấu, lọc cây danh mục đệ quy,
+ * tính giá hiệu lực theo Flash Sale và phân loại ảnh sản phẩm mô hình.
+ */
+
 const express = require('express');
 const db = require('../config/db');
 const { RULES } = require('../config/constants');
@@ -5,9 +11,17 @@ const { sendSuccess, sendError } = require('../utils/response');
 
 const router = express.Router();
 
+// Bảng ánh xạ ký tự tiếng Việt có dấu -> không dấu phục vụ hàm SQL `translate()`
 const VN_ACCENTED = 'áàảãạăắằẳẵặâấầẩẫậđéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵ';
 const VN_PLAIN = 'aaaaaaaaaaaaaaaaadeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyy';
 
+/**
+ * Chuẩn hóa chuỗi đầu vào về chữ thường, loại bỏ dấu tiếng Việt và khoảng trắng thừa.
+ * Dùng để so khớp tìm kiếm không phân biệt dấu với dữ liệu trong PostgreSQL.
+ *
+ * @param {string} [input=''] - Chuỗi từ khóa tìm kiếm cần chuẩn hóa.
+ * @returns {string} Chuỗi không dấu viết thường.
+ */
 function stripVietnameseDiacritics(input = '') {
   return String(input)
     .toLowerCase()
@@ -19,7 +33,12 @@ function stripVietnameseDiacritics(input = '') {
 
 /**
  * GET /api/products
- * Tra cứu, tìm kiếm từ khóa (hỗ trợ tiếng Việt không dấu), lọc đa tiêu chí (danh mục, thương hiệu, grade, tỉ lệ, khoảng giá, trạng thái, flash sale) & sắp xếp (mới nhất, giá tăng/giảm, bán chạy)
+ * Tra cứu danh sách sản phẩm công khai (không yêu cầu đăng nhập).
+ * Hỗ trợ:
+ * - Tìm kiếm từ khóa không dấu theo tên sản phẩm, dòng sản phẩm, thương hiệu (`q`).
+ * - Lọc theo danh mục đệ quy cả danh mục con (`danh_muc`), thương hiệu, cấp độ grade,
+ *   tỉ lệ scale, trạng thái hàng, Flash Sale đang diễn ra và khoảng giá hiệu lực (`gia_tu`, `gia_den`).
+ * - Sắp xếp (`newest`, `price_asc`, `price_desc`, `bestseller`) và phân trang (`page`, `limit`).
  */
 router.get('/', async (req, res, next) => {
   try {
@@ -38,9 +57,11 @@ router.get('/', async (req, res, next) => {
       limit = 12,
     } = req.query;
 
+    // Xây dựng mảng điều kiện WHERE và danh sách tham số động chống SQL Injection
     const conditions = ['sp.da_xoa = false'];
     const params = [];
 
+    // Tìm kiếm không phân biệt dấu tiếng Việt trên tên sản phẩm, dòng sản phẩm và thương hiệu
     if (q && String(q).trim()) {
       const normalizedQuery = stripVietnameseDiacritics(q);
       params.push(`%${normalizedQuery}%`);
@@ -51,6 +72,7 @@ router.get('/', async (req, res, next) => {
           OR translate(LOWER(th.ten_thuong_hieu), '${VN_ACCENTED}', '${VN_PLAIN}') LIKE $${pIdx})`
       );
     }
+    // Biểu thức SQL tính giá bán thực tế: ưu tiên giá Flash Sale khi đang trong khung giờ và còn suất
     const effectivePriceSql = `(CASE
       WHEN sp.gia_flash_sale IS NOT NULL
        AND sp.flash_sale_bat_dau <= NOW()
@@ -60,6 +82,7 @@ router.get('/', async (req, res, next) => {
       ELSE sp.gia_khuyen_mai
     END)`;
 
+    // Lọc danh mục theo slug hoặc mã, mở rộng đệ quy lấy toàn bộ danh mục con bằng CTE
     if (danh_muc) {
       params.push(danh_muc);
       const pIdx = params.length;
@@ -107,6 +130,7 @@ router.get('/', async (req, res, next) => {
       conditions.push(`${effectivePriceSql} <= $${params.length}`);
     }
 
+    // Ánh xạ tiêu chí sắp xếp an toàn (whitelist) và giới hạn phân trang
     const orderByMap = {
       newest: 'sp.ngay_tao DESC',
       price_asc: `${effectivePriceSql} ASC`,
@@ -119,6 +143,7 @@ router.get('/', async (req, res, next) => {
     const offset = (Math.max(1, Number(page) || 1) - 1) * safeLimit;
     const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
+    // Truy vấn danh sách sản phẩm kèm tổng số lượng đã bán (loại trừ đơn đã hủy) và ảnh chính
     const { rows: items } = await db.query(
       `SELECT sp.*,
               th.ten_thuong_hieu,
@@ -147,6 +172,7 @@ router.get('/', async (req, res, next) => {
       params
     );
 
+    // Đếm tổng số sản phẩm khớp bộ lọc để trả về metadata phân trang
     const { rows: countRows } = await db.query(
       `SELECT COUNT(*)::int AS total
        FROM san_pham sp
@@ -170,7 +196,9 @@ router.get('/', async (req, res, next) => {
 });
 
 /**
- * GET /api/products/compare?ids=id1,id2,id3 (So sánh tối đa 3 sản phẩm)
+ * GET /api/products/compare?ids=id1,id2,id3
+ * Lấy thông tin chi tiết của từ 1 đến tối đa `RULES.MAX_COMPARE_PRODUCTS` (3) sản phẩm để so sánh.
+ * Công khai (không yêu cầu đăng nhập). Kèm thương hiệu, danh mục, trạng thái Flash Sale và ảnh chính.
  */
 router.get('/compare', async (req, res, next) => {
   try {
@@ -206,10 +234,15 @@ router.get('/compare', async (req, res, next) => {
 });
 
 /**
- * GET /api/products/:slug — Chi tiết sản phẩm kèm thư viện ảnh & đánh giá đã duyệt
+ * GET /api/products/:slug
+ * Lấy chi tiết một sản phẩm theo đường dẫn `duong_dan_slug` hoặc `ma_san_pham`.
+ * Công khai (không yêu cầu đăng nhập). Trả về kèm:
+ * - Danh sách toàn bộ hình ảnh và phiên bản đã phân nhóm (`anh_hop`, `anh_mo_hinh`, `anh_runner`, `anh_phu_kien`).
+ * - Danh sách đánh giá đã được duyệt (`DA_DUYET`) kèm tên và hạng thành viên của người đánh giá.
  */
 router.get('/:slug', async (req, res, next) => {
   try {
+    // Tìm sản phẩm theo slug hoặc mã sản phẩm (chưa bị xóa mềm)
     const { slug } = req.params;
     const { rows } = await db.query(
       `SELECT sp.*, th.ten_thuong_hieu, dm.ten_danh_muc,
@@ -228,6 +261,7 @@ router.get('/:slug', async (req, res, next) => {
       return sendError(res, 'Không tìm thấy sản phẩm.', 404);
     }
 
+    // Truy vấn song song thư viện ảnh (sắp theo ảnh chính -> loại ảnh -> thứ tự) và đánh giá đã duyệt
     const product = rows[0];
     const [imagesRes, reviewsRes] = await Promise.all([
       db.query(
@@ -256,6 +290,7 @@ router.get('/:slug', async (req, res, next) => {
       ),
     ]);
 
+    // Gom nhóm hình ảnh theo từng tab hiển thị trên trang chi tiết sản phẩm
     const hinhAnh = imagesRes.rows;
     const hinh_anh_theo_nhom = {
       anh_hop: hinhAnh.filter((i) => i.loai_hinh_anh === 'ANH_HOP'),

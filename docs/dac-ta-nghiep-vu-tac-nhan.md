@@ -9,8 +9,8 @@
 Khách vãng lai là người dùng chưa đăng nhập hệ thống, có thể truy cập toàn bộ thông tin công khai, tìm kiếm sản phẩm, so sánh mô hình và quản lý giỏ hàng tạm trên trình duyệt.
 
 1. **Tra cứu & Xem chi tiết sản phẩm:**
-   - Khám phá trang chủ, duyệt danh sách sản phẩm theo cây danh mục cha – con (chọn danh mục cha tự động hiển thị cả sản phẩm thuộc danh mục con).
-   - Xem trang chi tiết mô hình bao gồm: giá niêm yết, giá khuyến mãi, giá Flash Sale (nếu đang mở), tình trạng kho 2 lớp (khả dụng/vật lý) hoặc số slot & tiến độ Pre-order (`DAT_NSX` → `VAN_CHUYEN` → `HANG_VE_KHO`), thông số kỹ thuật (thương hiệu, cấp độ Grade áp dụng riêng cho dòng Gundam Bandai, tỉ lệ Scale, chiều cao, độ khó, chất liệu nhựa, phụ kiện kèm theo), thư viện ảnh phân theo 4 nhóm (`ANH_HOP`, `ANH_MO_HINH`, `ANH_RUNNER`, `ANH_PHU_KIEN`), sản phẩm liên quan, sản phẩm đã xem gần đây và các đánh giá đã được duyệt.
+   - Khám phá trang chủ, duyệt danh sách sản phẩm theo cây danh mục cha – con đa cấp (`WITH RECURSIVE` — chọn danh mục cha tự động hiển thị cả sản phẩm thuộc các danh mục con/cháu; dữ liệu mẫu gồm 70 sản phẩm, 16 danh mục, 6 thương hiệu, bao gồm 22 mẫu Blokees & Blind Box).
+   - Xem trang chi tiết mô hình bao gồm: giá niêm yết, giá khuyến mãi, giá Flash Sale (nếu đang mở), cấu trúc dữ liệu giá Blind Box (`la_blind_box`, hộp lẻ / Full Box), tình trạng kho 2 lớp (khả dụng/vật lý) hoặc số slot & tiến độ Pre-order (`DAT_NSX` → `VAN_CHUYEN` → `HANG_VE_KHO`), thông số kỹ thuật (thương hiệu, cấp độ Grade áp dụng riêng cho dòng Gundam Bandai, tỉ lệ Scale, chiều cao, độ khó, chất liệu nhựa, phụ kiện kèm theo), thư viện ảnh phân theo 4 nhóm (`ANH_HOP`, `ANH_MO_HINH`, `ANH_RUNNER`, `ANH_PHU_KIEN`), sản phẩm liên quan, sản phẩm đã xem gần đây và các đánh giá đã được duyệt.
 2. **Tìm kiếm, Lọc đa tiêu chí & Sắp xếp:**
    - Tìm kiếm theo từ khóa **hỗ trợ tiếng Việt không dấu** trên tên sản phẩm, dòng sản phẩm (Series) và tên thương hiệu.
    - Lọc đồng thời theo nhiều tiêu chí: danh mục, trạng thái hàng (`CO_SAN`, `PRE_ORDER`, `HET_HANG`), khoảng giá, cấp độ Grade Gundam Bandai (`SD`, `EG`, `HG`, `HGUC`, `RG`, `MG`, `MG Ver.Ka`, `MGEX`, `PG`, `PG Unleashed`, `FM`, `RE/100`), tỉ lệ Scale (`1/144`, `1/100`, `1/72`, `1/60`, `1/12`, `Non-scale`), thương hiệu và chương trình Flash Sale.
@@ -27,11 +27,10 @@ Khách vãng lai là người dùng chưa đăng nhập hệ thống, có thể 
    - Thêm sản phẩm vào giỏ, tăng/giảm số lượng, xóa sản phẩm trong giỏ hàng lưu tạm trên trình duyệt (`LocalStorage`) trước khi đăng nhập.
 7. **Xác thực & Khôi phục tài khoản:**
    - **Đăng ký tài khoản mới:** Nhập họ tên, email, SĐT, mật khẩu → hệ thống gửi **mã OTP 6 số qua Email** (hiệu lực 5 phút, cho phép gửi lại sau 60 giây; nhập sai quá 5 lần tự động khóa xác thực OTP trong 15 phút) → xác thực thành công chuyển trạng thái tài khoản sang `HOAT_DONG`.
-   - **Đăng nhập:** Xác thực Email + mật khẩu (băm `bcrypt`), cấp cặp JWT Access Token & Refresh Token; đăng nhập sai 5 lần liên tiếp tự động tạm khóa 15 phút.
+   - **Đăng nhập:** Xác thực Email + mật khẩu (băm `bcrypt`), cấp cặp JWT Access Token & Refresh Token (Refresh Token lưu băm `SHA-256` kèm cơ chế rotation khi làm mới); đăng nhập sai 5 lần liên tiếp tự động tạm khóa 15 phút.
    - **Quên mật khẩu:** Nhập email tài khoản → nhận mã OTP 6 số khôi phục mật khẩu (`QUEN_MAT_KHAU`, hiệu lực 5 phút) → nhập OTP và mật khẩu mới để đặt lại mật khẩu và thu hồi toàn bộ phiên đăng nhập cũ.
-8. **Hỗ trợ trực tuyến 24/7:**
-   - Tương tác trực tiếp với **Chatbot FAQ tự động qua Socket.IO** (hỗ trợ các nút câu hỏi gợi ý nhanh về Pre-order, đổi trả runner, COD OTP, tích điểm thành viên).
-   - Chuyển nhanh sang kênh **Zalo OA** để gặp tư vấn viên (khi khách đang ở trang chi tiết sản phẩm, hệ thống tự động sao chép sẵn tên/đường dẫn sản phẩm vào clipboard để tiện gửi cho nhân viên).
+8. **Hỗ trợ & Tư vấn trực tuyến qua Zalo:**
+   - Chuyển nhanh sang kênh **Zalo OA** từ nút nổi góc phải màn hình, footer hoặc trang chi tiết sản phẩm để gặp trực tiếp tư vấn viên (khi khách đang ở trang chi tiết sản phẩm, hệ thống tự động sao chép sẵn tên/đường dẫn sản phẩm vào clipboard để tiện gửi cho nhân viên).
 
 ---
 
@@ -57,7 +56,7 @@ Khách hàng thành viên là người dùng đã xác thực tài khoản (`vai
    - Tính phí vận chuyển qua API **GHN / GHTK**, chọn áp dụng **Mã giảm giá (Voucher)** (`PHAN_TRAM`, `SO_TIEN_CO_DINH`, `FREESHIP`) phù hợp hạng thành viên và giá trị đơn tối thiểu.
    - Thanh toán qua 2 phương thức:
      - **COD (Thanh toán khi nhận hàng):** Với đơn COD tổng giá trị **trên 3.000.000 VNĐ**, bắt buộc yêu cầu và xác thực **mã OTP 6 số** (`XAC_NHAN_COD`) gửi qua Email trước khi khởi tạo đơn.
-     - **Ví điện tử MoMo (QR / App):** Khởi tạo link thanh toán MoMo API v2, hệ thống khóa dòng (`SELECT ... FOR UPDATE`) và giữ tồn kho khả dụng trong **20 phút** (`han_thanh_toan`).
+     - **Ví điện tử MoMo (QR / App):** Khởi tạo link thanh toán MoMo API v2, hệ thống khóa dòng (`SELECT ... FOR UPDATE`) và giữ tồn kho khả dụng trong **20 phút** (`han_thanh_toan`); sau khi hoàn tất thanh toán MoMo chuyển hướng về trang kết quả `/checkout/result`.
    - Toàn bộ thông tin người nhận, địa chỉ giao hàng và đơn giá tại thời điểm đặt được lưu cố định dạng bản chụp (`snapshot`) để bảo toàn lịch sử vĩnh viễn.
 6. **Đặt cọc & Tất toán mô hình Pre-order (`PRE_ORDER`):**
    - Bắt buộc đặt cọc trực tuyến qua **MoMo** theo số tiền cọc cố định (`tien_coc_pre_order`) hoặc tỷ lệ % (`ty_le_coc_pre_order`) của sản phẩm để trừ và giữ slot (`so_slot_pre_order`).
@@ -65,6 +64,7 @@ Khách hàng thành viên là người dùng đã xác thực tài khoản (`vai
    - Khi hàng về kho (`CHO_TAT_TOAN`), thực hiện thanh toán phần tiền còn lại qua MoMo trong thời hạn **7 ngày** (`han_tat_toan_pre_order`) để chuyển sang quy trình đóng gói và giao hàng.
 7. **Quản lý đơn hàng & Hủy đơn:**
    - Xem danh sách đơn hàng, lọc theo trạng thái, theo dõi nhật ký mốc chuyển trạng thái (`lich_su_trang_thai` JSONB) và mã vận đơn GHN/GHTK.
+   - **Thanh toán lại đơn MoMo (`POST /api/orders/:id/retry-payment`):** Đối với đơn hàng ở trạng thái `CHO_THANH_TOAN` vẫn còn trong hạn 20 phút, khách có thể tạo lại liên kết thanh toán MoMo trực tiếp tại trang tài khoản.
    - Chủ động hủy đơn hàng khi đơn còn ở trạng thái `CHO_THANH_TOAN` hoặc `CHO_XAC_NHAN`: hệ thống tự động hoàn tồn kho khả dụng (hoặc hoàn slot Pre-order), hoàn lại 1 lượt sử dụng Voucher và tự động gửi lệnh hoàn tiền qua MoMo nếu đơn đã thanh toán/đặt cọc.
 8. **Yêu cầu đổi trả / hoàn tiền (Trong 7 ngày):**
    - Gửi yêu cầu đổi trả đối với đơn hàng ở trạng thái `HOAN_THANH` chưa quá **7 ngày** kể từ `ngay_hoan_thanh`.
@@ -98,9 +98,9 @@ Nhân viên cửa hàng (`vai_tro = NHAN_VIEN`) vận hành đơn hàng, kho bã
      - **`NGUYEN_VEN` (Đạt điều kiện):** Hệ thống tự động cộng số lượng vào kho hàng lỗi (`so_luong_kho_loi`), tự lập phiếu `NHAP_KHO_LOI` bất biến và chuyển hồ sơ sang trạng thái chờ Quản trị viên phê duyệt đổi kit/hoàn tiền.
      - **`KHONG_NGUYEN_VEN` (Từ chối):** Từ chối yêu cầu nếu sản phẩm đã bị bóc seal runner, cắt part, dán keo hoặc sơn lỗi.
 5. **Biên tập nội dung (CMS):**
-   - Tạo mới, chỉnh sửa và xóa mềm (`da_xoa = true`) các bài viết thuộc 3 chuyên mục: `TIN_MO_BAN`, `HUONG_DAN_RAP`, `SU_KIEN_WORKSHOP`.
+   - Tạo mới, chỉnh sửa, tải lên ảnh bìa trực tiếp (`POST /api/uploads/image`) và xóa mềm (`da_xoa = true`) các bài viết thuộc 3 chuyên mục: `TIN_MO_BAN`, `HUONG_DAN_RAP`, `SU_KIEN_WORKSHOP`.
 6. **Tư vấn & Hỗ trợ khách hàng:**
-   - Tiếp nhận và giải đáp thắc mắc về sản phẩm, dụng cụ lắp ráp và tiến độ đơn hàng qua kênh Zalo OA và hàng đợi CSKH Socket.IO (`cskh:accept`).
+   - Tiếp nhận và giải đáp thắc mắc về sản phẩm, dụng cụ lắp ráp và tiến độ đơn hàng trực tiếp qua kênh **Zalo OA**.
 
 ---
 
@@ -115,7 +115,7 @@ Quản trị viên (`vai_tro = QUAN_TRI_VIEN`) có toàn quyền quản trị h�
    - Điều chỉnh thủ công **điểm tích lũy (`diem_tich_luy`)** và **hạng thành viên (`hang_thanh_vien`)** của khách hàng khi cần xử lý nghiệp vụ đặc biệt.
 2. **Quản lý Danh mục, Thương hiệu & Sản phẩm (Soft Delete):**
    - Toàn quyền thêm mới, cập nhật và xóa mềm (`da_xoa = true`, bảo toàn toàn bộ lịch sử đơn hàng/nhập kho) đối với sản phẩm, danh mục và thương hiệu.
-   - Quản lý thư viện 4 nhóm ảnh sản phẩm (`ANH_HOP`, `ANH_MO_HINH`, `ANH_RUNNER`, `ANH_PHU_KIEN`) với cơ chế xóa cứng (`Hard Delete`) khi dọn ảnh lỗi/thừa.
+   - Quản lý thư viện 4 nhóm ảnh sản phẩm (`ANH_HOP`, `ANH_MO_HINH`, `ANH_RUNNER`, `ANH_PHU_KIEN`) hỗ trợ tải ảnh trực tiếp lên máy chủ (`POST /api/uploads/image`) hoặc nhập URL, với cơ chế xóa cứng (`Hard Delete`) khi dọn ảnh lỗi/thừa.
    - Cấu hình giá niêm yết/khuyến mãi, thông số kỹ thuật, cấu hình Pre-order (tiền cọc cố định, % cọc, số slot, ngày phát hành dự kiến). Quy tắc cấp độ `cap_do_grade` chỉ dành cho Gunpla Bandai được kiểm soát chặt ở cả Backend lẫn Database Trigger (`trg_validate_bandai_gunpla_grade`).
 3. **Điều phối tiến độ lô hàng Pre-order:**
    - Cập nhật tiến độ sản phẩm Pre-order qua 3 mốc: `DAT_NSX` → `VAN_CHUYEN` → `HANG_VE_KHO`.
@@ -131,7 +131,7 @@ Quản trị viên (`vai_tro = QUAN_TRI_VIEN`) có toàn quyền quản trị h�
    - Xem **Biểu đồ doanh thu theo thời gian**, **Biểu đồ phân bố doanh số theo 4 hạng thành viên**, **Tỷ lệ hủy đơn & tỷ lệ đổi trả** và bảng cảnh báo sản phẩm tồn kho khả dụng thấp (`≤ 5` hộp).
    - Xuất file báo cáo doanh thu và danh sách đơn hàng ra định dạng **Excel (`.xlsx`)** và **PDF (`.pdf`)**.
 7. **Cấu hình vận hành & Tích hợp ngoài:**
-   - Quản lý các tham số kết nối hệ thống (CSDL PostgreSQL, JWT, MoMo Sandbox/Production API, GHN/GHTK API & Webhook, SMTP Email, ngưỡng cảnh báo tồn kho và thời hạn thanh toán) thông qua bộ cấu hình môi trường (`.env`) của máy chủ.
+   - Quản lý các tham số kết nối hệ thống (CSDL PostgreSQL local hoặc Cloud **Neon** qua `DATABASE_URL`, JWT, MoMo Sandbox/Production API, GHN/GHTK API & Webhook, SMTP Email, ngưỡng cảnh báo tồn kho, thời hạn thanh toán và `AUTO_INIT_DB` khi triển khai trọn bộ trên **Render** bằng `render.yaml`) thông qua bộ cấu hình môi trường (`.env`) của máy chủ.
 
 ---
 
@@ -171,7 +171,7 @@ Tác nhân hệ thống vận hành tự động ở tầng nền (Background Wo
 
 | Mã quy tắc | Nội dung ràng buộc trong hệ thống | Tầng thực thi |
 | :--- | :--- | :--- |
-| **BR-01 (OTP & Lockout)** | Mã OTP gồm 6 số, hiệu lực 5 phút. Nhập sai OTP hoặc mật khẩu 5 lần liên tiếp tự động tạm khóa 15 phút. | Backend (`auth.routes.js`) + DB (`nguoi_dung`) |
+| **BR-01 (OTP & Lockout)** | Mã OTP gồm 6 số, hiệu lực 5 phút, giới hạn gửi lại sau 60 giây. Nhập sai OTP hoặc mật khẩu 5 lần liên tiếp tự động tạm khóa 15 phút; Refresh Token lưu băm SHA-256 kèm rotation. | Backend (`auth.routes.js`) + DB (`nguoi_dung`) |
 | **BR-02 (COD OTP > 3 triệu)** | Đơn thanh toán COD có tổng thanh toán `> 3.000.000 VNĐ` bắt buộc xác thực OTP 6 số (`XAC_NHAN_COD`). | Backend (`order.routes.js`) + Frontend (`CheckoutPage.jsx`) |
 | **BR-03 (Tồn kho 2 lớp)** | Đặt đơn trừ `so_luong_kha_dung` (`SELECT ... FOR UPDATE`); xuất kho (`SHIP`) trừ `so_luong_ton_kho`; hủy đơn hoàn `so_luong_kha_dung` / `so_slot_pre_order`. | Backend (`order.routes.js`, `staff.routes.js`, `cron.jobs.js`) |
 | **BR-04 (Audit Log bất biến)** | Bảng `phieu_nhap_kho` và `chi_tiet_nhap_kho` chỉ cho phép `INSERT`, chặn tuyệt đối `UPDATE`/`DELETE`. | PostgreSQL Trigger (`trg_immutable_*`) |

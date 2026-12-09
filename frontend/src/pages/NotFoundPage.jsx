@@ -1,5 +1,14 @@
+/**
+ * @file NotFoundPage.jsx
+ * @description Trang thông báo lỗi 404 hiển thị khi người dùng truy cập đường dẫn không tồn tại.
+ */
+
 import { Link } from 'react-router-dom';
 
+/**
+ * Component trang 404 kèm nút điều hướng quay về Trang chủ Nhựa Store.
+ * @returns {JSX.Element} Giao diện thông báo không tìm thấy trang.
+ */
 export default function NotFoundPage() {
   return (
     <main className="mx-auto max-w-xl px-4 py-16 text-center sm:px-6">

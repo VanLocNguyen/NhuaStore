@@ -1,9 +1,19 @@
+/**
+ * @fileoverview Tuyến đường (Routes) công khai quản lý hiển thị bài viết & tin tức.
+ * Mount tại `/api/articles`. Chỉ trả về các bài viết đã xuất bản và chưa bị xóa mềm.
+ */
+
 const express = require('express');
 const db = require('../config/db');
 const { sendSuccess, sendError } = require('../utils/response');
 
 const router = express.Router();
 
+/**
+ * GET /api/articles
+ * Lấy danh sách bài viết tin tức đã xuất bản, sắp xếp mới nhất trước.
+ * Công khai (không yêu cầu đăng nhập). Hỗ trợ lọc theo query `chuyen_muc`.
+ */
 router.get('/', async (req, res, next) => {
   try {
     const { chuyen_muc } = req.query;
@@ -24,6 +34,11 @@ router.get('/', async (req, res, next) => {
   }
 });
 
+/**
+ * GET /api/articles/:slug
+ * Lấy chi tiết một bài viết đã xuất bản dựa trên đường dẫn slug kèm tên tác giả.
+ * Công khai (không yêu cầu đăng nhập). Trả về 404 nếu không tìm thấy.
+ */
 router.get('/:slug', async (req, res, next) => {
   try {
     const { rows } = await db.query(

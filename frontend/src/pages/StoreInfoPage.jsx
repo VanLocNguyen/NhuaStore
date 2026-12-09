@@ -1,12 +1,25 @@
+/**
+ * @file StoreInfoPage.jsx
+ * @description Trang Thông tin Showroom, bản đồ vị trí cửa hàng và các Chính sách bán hàng
+ * (Bảo hành runner & đổi trả 7 ngày, đóng gói & vận chuyển GHN/GHTK, đặt cọc Pre-order & thanh toán,
+ * hạng thành viên & tích điểm). Phục vụ chung cho cả 2 route `/cua-hang` và `/chinh-sach`.
+ */
+
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { MapPin, Phone, Clock, ShieldCheck, Truck, RotateCcw, CreditCard } from 'lucide-react';
 import { getZaloChatUrl } from '../utils/zalo';
 
+/**
+ * Component trang thông tin cửa hàng & chính sách, tự động cuộn xuống mục `#chinh-sach`
+ * nếu người dùng truy cập từ đường dẫn `/chinh-sach`.
+ * @returns {JSX.Element} Nội dung showroom, bản đồ OpenStreetMap và lưới 4 chính sách chính.
+ */
 export default function StoreInfoPage() {
   const zaloUrl = getZaloChatUrl();
   const location = useLocation();
 
+  // Tự động cuộn tới đúng khu vực tương ứng với route (`/chinh-sach` hoặc đầu trang `/cua-hang`)
   useEffect(() => {
     if (location.pathname === '/chinh-sach') {
       document.getElementById('chinh-sach')?.scrollIntoView({ behavior: 'smooth' });
@@ -24,8 +37,8 @@ export default function StoreInfoPage() {
           Thông tin Cửa hàng, Bảo hành Runner &amp; Chính sách Vận chuyển
         </h1>
         <p className="mt-2 max-w-3xl text-xs leading-relaxed text-neutral-300">
-          Nhựa Store chuyên cung cấp mô hình lắp ráp chính hãng Bandai Spirits, Kotobukiya, Tamiya, Motor Nuclear,
-          SNAA, HEMOXIAN, NUKE MATRIX và Blokees. Cam kết đóng gói chống sốc 4 góc hộp và bảo hành part lỗi minh bạch.
+          Nhựa Store chuyên cung cấp mô hình lắp ráp chính hãng Bandai Spirits, Kotobukiya, Motor Nuclear,
+          SNAA, HEMOXIAN và Blokees. Cam kết đóng gói chống sốc 4 góc hộp và bảo hành part lỗi minh bạch.
         </p>
       </section>
 

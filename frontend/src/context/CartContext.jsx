@@ -1,7 +1,16 @@
+/**
+ * @file CartContext.jsx
+ * @description Context quản lý toàn bộ trạng thái mua sắm phía khách hàng:
+ * giỏ hàng (đồng bộ server khi đăng nhập hoặc localStorage khi là khách vãng lai),
+ * mua ngay (`buyNowItem`), danh sách yêu thích (wishlist), danh sách so sánh (tối đa 3 sản phẩm),
+ * lịch sử sản phẩm đã xem gần đây và thông báo toast toàn cục.
+ */
+
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from './AuthContext';
 
+// Các khóa lưu trữ cục bộ trong localStorage / sessionStorage
 const CART_STORAGE_KEY = 'nhua_guest_cart';
 const BUY_NOW_STORAGE_KEY = 'nhua_buy_now_item';
 const COMPARE_STORAGE_KEY = 'nhua_compare_ids';
@@ -10,11 +19,17 @@ const RECENT_STORAGE_KEY = 'nhua_recently_viewed';
 
 const CartContext = createContext(null);
 
+/**
+ * Provider quản lý giỏ hàng, yêu thích, so sánh, lịch sử xem sản phẩm và toast thông báo.
+ * @param {{ children: React.ReactNode }} props - Các component con sử dụng dữ liệu mua sắm.
+ * @returns {JSX.Element} Context provider kèm thanh thông báo toast nổi ở góc dưới bên trái.
+ */
 export function CartProvider({ children }) {
   const { isAuthenticated } = useAuth();
   const [toastMsg, setToastMsg] = useState('');
   const toastTimerRef = useRef(null);
 
+  // Khởi tạo giỏ hàng ban đầu từ localStorage (dành cho khách chưa đăng nhập)
   const [cartItems, setCartItems] = useState(() => {
     try {
       const saved = localStorage.getItem(CART_STORAGE_KEY);
@@ -24,6 +39,7 @@ export function CartProvider({ children }) {
     }
   });
 
+  // Khởi tạo sản phẩm "Mua ngay" từ sessionStorage để không bị mất khi chuyển trang sang Checkout
   const [buyNowItem, setBuyNowItemState] = useState(() => {
     try {
       const saved = sessionStorage.getItem(BUY_NOW_STORAGE_KEY);
@@ -33,6 +49,10 @@ export function CartProvider({ children }) {
     }
   });
 
+  /**
+   * Cập nhật sản phẩm chế độ "Mua ngay" và đồng bộ vào sessionStorage.
+   * @param {Object|null} item - Sản phẩm mua ngay hoặc `null` để xóa.
+   */
   const setBuyNowItem = useCallback((item) => {
     setBuyNowItemState(item);
     try {
@@ -43,6 +63,7 @@ export function CartProvider({ children }) {
     }
   }, []);
 
+  // Danh sách mã sản phẩm đang chọn để so sánh (lưu ở localStorage)
   const [compareIds, setCompareIds] = useState(() => {
     try {
       const saved = localStorage.getItem(COMPARE_STORAGE_KEY);
@@ -52,6 +73,7 @@ export function CartProvider({ children }) {
     }
   });
 
+  // Danh sách sản phẩm yêu thích (guest dùng localStorage, user đăng nhập đồng bộ từ server)
   const [wishlistItems, setWishlistItems] = useState(() => {
     try {
       const saved = localStorage.getItem(WISHLIST_STORAGE_KEY);
@@ -61,6 +83,7 @@ export function CartProvider({ children }) {
     }
   });
 
+  // Danh sách sản phẩm đã xem gần đây (tối đa 8 sản phẩm)
   const [recentlyViewed, setRecentlyViewed] = useState(() => {
     try {
       const saved = localStorage.getItem(RECENT_STORAGE_KEY);
@@ -70,16 +93,24 @@ export function CartProvider({ children }) {
     }
   });
 
+  /**
+   * Hiển thị thông báo toast ngắn trong 3 giây và tự hủy hẹn giờ cũ nếu có thông báo mới đè lên.
+   * @param {string} msg - Nội dung thông báo cần hiển thị.
+   */
   const showToast = useCallback((msg) => {
     setToastMsg(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToastMsg(''), 3000);
   }, []);
 
+  // Dọn dẹp bộ hẹn giờ toast khi unmount provider
   useEffect(() => () => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
   }, []);
 
+  /**
+   * Tải danh sách sản phẩm trong giỏ hàng từ backend cho người dùng đã đăng nhập.
+   */
   const fetchServerCart = useCallback(async () => {
     try {
       const res = await api.get('/cart');
@@ -89,6 +120,9 @@ export function CartProvider({ children }) {
     }
   }, []);
 
+  /**
+   * Tải danh sách yêu thích từ backend cho người dùng đã đăng nhập.
+   */
   const fetchServerWishlist = useCallback(async () => {
     try {
       const res = await api.get('/wishlist');
@@ -98,6 +132,7 @@ export function CartProvider({ children }) {
     }
   }, []);
 
+  // Tự động chuyển đổi nguồn dữ liệu giỏ hàng & yêu thích giữa server và localStorage khi trạng thái đăng nhập thay đổi
   useEffect(() => {
     if (isAuthenticated) {
       fetchServerCart();
@@ -115,26 +150,35 @@ export function CartProvider({ children }) {
     }
   }, [isAuthenticated, fetchServerCart, fetchServerWishlist]);
 
+  // Đồng bộ giỏ hàng khách vãng lai xuống localStorage mỗi khi thay đổi
   useEffect(() => {
     if (!isAuthenticated) {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
     }
   }, [cartItems, isAuthenticated]);
 
+  // Đồng bộ danh sách yêu thích khách vãng lai xuống localStorage mỗi khi thay đổi
   useEffect(() => {
     if (!isAuthenticated) {
       localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlistItems));
     }
   }, [wishlistItems, isAuthenticated]);
 
+  // Lưu danh sách ID so sánh vào localStorage
   useEffect(() => {
     localStorage.setItem(COMPARE_STORAGE_KEY, JSON.stringify(compareIds));
   }, [compareIds]);
 
+  // Lưu danh sách sản phẩm đã xem gần đây vào localStorage
   useEffect(() => {
     localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(recentlyViewed));
   }, [recentlyViewed]);
 
+  /**
+   * Thêm sản phẩm vào giỏ hàng (gọi API nếu đã đăng nhập, hoặc cập nhật state cục bộ nếu là khách).
+   * @param {Object} product - Thông tin sản phẩm cần thêm.
+   * @param {number} [quantity=1] - Số lượng cần thêm.
+   */
   const addToCart = async (product, quantity = 1) => {
     try {
       if (isAuthenticated) {
@@ -157,6 +201,11 @@ export function CartProvider({ children }) {
     }
   };
 
+  /**
+   * Cập nhật số lượng của một sản phẩm trong giỏ; nếu số lượng <= 0 thì tự động xóa khỏi giỏ.
+   * @param {number|string} maSanPham - Mã sản phẩm cần cập nhật.
+   * @param {number} soLuong - Số lượng mới.
+   */
   const updateQuantity = async (maSanPham, soLuong) => {
     if (soLuong <= 0) return removeFromCart(maSanPham);
     try {
@@ -173,6 +222,10 @@ export function CartProvider({ children }) {
     }
   };
 
+  /**
+   * Xóa một sản phẩm cụ thể khỏi giỏ hàng.
+   * @param {number|string} maSanPham - Mã sản phẩm cần xóa.
+   */
   const removeFromCart = async (maSanPham) => {
     try {
       if (isAuthenticated) {
@@ -186,6 +239,9 @@ export function CartProvider({ children }) {
     }
   };
 
+  /**
+   * Xóa toàn bộ sản phẩm khỏi giỏ hàng (trên cả server hoặc localStorage).
+   */
   const clearCart = async () => {
     try {
       if (isAuthenticated) {
@@ -201,6 +257,11 @@ export function CartProvider({ children }) {
     }
   };
 
+  /**
+   * Bật/tắt trạng thái yêu thích (wishlist) của sản phẩm.
+   * Đồng bộ qua API `/wishlist/:id` nếu đã đăng nhập hoặc cập nhật mảng cục bộ nếu chưa đăng nhập.
+   * @param {Object} product - Sản phẩm cần thêm hoặc gỡ khỏi danh sách yêu thích.
+   */
   const toggleWishlist = async (product) => {
     const id = product.ma_san_pham;
     const exists = wishlistItems.some((item) => item.ma_san_pham === id);
@@ -228,6 +289,10 @@ export function CartProvider({ children }) {
     }
   };
 
+  /**
+   * Thêm hoặc bỏ mã sản phẩm khỏi danh sách so sánh (giới hạn tối đa 3 sản phẩm cùng lúc).
+   * @param {number|string} maSanPham - Mã sản phẩm cần bật/tắt so sánh.
+   */
   const toggleCompare = (maSanPham) => {
     setCompareIds((prev) => {
       if (prev.includes(maSanPham)) {
@@ -243,6 +308,10 @@ export function CartProvider({ children }) {
     });
   };
 
+  /**
+   * Ghi nhận sản phẩm vừa xem lên đầu danh sách lịch sử xem gần đây, loại bỏ bản trùng và giới hạn tối đa 8 mục.
+   * @param {Object} product - Đối tượng sản phẩm vừa được người dùng mở xem chi tiết.
+   */
   const recordRecentlyViewed = useCallback((product) => {
     if (!product?.ma_san_pham) return;
     setRecentlyViewed((prev) => {
@@ -272,6 +341,7 @@ export function CartProvider({ children }) {
     });
   }, []);
 
+  // Danh sách ID yêu thích (tiện tra cứu nhanh) và tổng số lượng sản phẩm trong giỏ hàng
   const wishlistIds = wishlistItems.map((i) => i.ma_san_pham);
   const totalCount = cartItems.reduce((sum, item) => sum + Number(item.so_luong || 0), 0);
 
@@ -300,6 +370,7 @@ export function CartProvider({ children }) {
       }}
     >
       {children}
+      {/* Thông báo toast nổi dùng chung toàn ứng dụng */}
       {toastMsg && (
         <div className="fixed bottom-5 left-5 z-50 max-w-sm rounded-md border border-brand-orange/40 bg-brand-navy px-4 py-2.5 text-xs font-semibold text-white shadow-xl">
           {toastMsg}
@@ -309,6 +380,10 @@ export function CartProvider({ children }) {
   );
 }
 
+/**
+ * Custom hook truy cập vào `CartContext` từ bất kỳ component nào bên trong `CartProvider`.
+ * @returns {Object} Dữ liệu và phương thức thao tác giỏ hàng, yêu thích, so sánh, lịch sử xem và toast.
+ */
 export function useCart() {
   const ctx = useContext(CartContext);
   if (!ctx) throw new Error('useCart phải được dùng trong CartProvider');

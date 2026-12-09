@@ -1,3 +1,8 @@
+/**
+ * @fileoverview Tuyến đường (Routes) quản lý đánh giá sản phẩm sau khi mua hàng.
+ * Mount tại `/api/reviews`. Toàn bộ route yêu cầu đăng nhập (`requireAuth`).
+ */
+
 const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const db = require('../config/db');
@@ -8,7 +13,12 @@ const { sendSuccess, sendError } = require('../utils/response');
 const router = express.Router();
 router.use(requireAuth);
 
-// Danh sách các sản phẩm đã mua HOÀN_THÀNH (không bị hoàn tiền) nhưng chưa đánh giá
+/**
+ * GET /api/reviews/eligible
+ * Lấy danh sách chi tiết sản phẩm thuộc các đơn hàng đã HOÀN_THÀNH (và không bị hoàn tiền)
+ * của người dùng hiện tại nhưng chưa được đánh giá.
+ * Yêu cầu đăng nhập (`requireAuth`).
+ */
 router.get('/eligible', async (req, res, next) => {
   try {
     const { rows } = await db.query(
@@ -31,15 +41,24 @@ router.get('/eligible', async (req, res, next) => {
   }
 });
 
-// Gửi đánh giá 1-5 sao (duy nhất 1 lần / chi tiết đơn đã HOÀN_THÀNH, chờ Admin kiểm duyệt)
+/**
+ * POST /api/reviews
+ * Gửi đánh giá sản phẩm (1–5 sao, nhận xét, ảnh thành phẩm tùy chọn).
+ * Yêu cầu đăng nhập (`requireAuth`).
+ * Nghiệp vụ:
+ * - Mỗi chi tiết đơn hàng đã HOÀN_THÀNH và chưa hoàn tiền chỉ được đánh giá duy nhất 1 lần.
+ * - Đánh giá mới lưu ở trạng thái `CHO_DUYET` để Quản trị viên kiểm duyệt trước khi hiển thị.
+ */
 router.post('/', async (req, res, next) => {
   try {
+    // Kiểm tra dữ liệu đầu vào: mã chi tiết đơn và số sao nguyên từ 1 đến 5
     const { ma_chi_tiet_don, so_sao, noi_dung_nhan_xet, link_anh_thanh_pham } = req.body;
     const rating = Number(so_sao);
     if (!ma_chi_tiet_don || !Number.isInteger(rating) || rating < 1 || rating > 5) {
       return sendError(res, 'Vui lòng chọn chi tiết đơn hàng và số sao hợp lệ từ 1 đến 5.', 400);
     }
 
+    // Truy vấn xác minh quyền sở hữu và trạng thái đơn hàng của chi tiết đơn
     const verifyRes = await db.query(
       `SELECT ctdh.ma_chi_tiet_don, dh.ma_nguoi_dung, dh.trang_thai_don_hang, dh.trang_thai_thanh_toan
        FROM chi_tiet_don_hang ctdh
@@ -62,6 +81,7 @@ router.post('/', async (req, res, next) => {
       return sendError(res, 'Không thể đánh giá sản phẩm thuộc đơn hàng đã hoàn tiền.', 400);
     }
 
+    // Đảm bảo mỗi chi tiết đơn hàng chưa từng có đánh giá trước đó
     const dup = await db.query(`SELECT ma_danh_gia FROM danh_gia_san_pham WHERE ma_chi_tiet_don = $1`, [
       ma_chi_tiet_don,
     ]);
@@ -69,6 +89,7 @@ router.post('/', async (req, res, next) => {
       return sendError(res, 'Sản phẩm trong đơn hàng này chỉ được đánh giá duy nhất 1 lần.', 409);
     }
 
+    // Lưu đánh giá mới ở trạng thái chờ duyệt
     const { rows } = await db.query(
       `INSERT INTO danh_gia_san_pham (
          ma_danh_gia, ma_chi_tiet_don, ma_nguoi_dung, so_sao, noi_dung_nhan_xet, link_anh_thanh_pham, trang_thai_duyet

@@ -1,3 +1,12 @@
+/**
+ * @file ProductDetailPage.jsx
+ * @description Trang chi tiết sản phẩm mô hình lắp ráp của Nhựa Store.
+ * Hiển thị bộ sưu tập ảnh chia 4 nhóm (hộp, mô hình, runner, phụ kiện), giá bán & Flash Sale,
+ * tiến độ Pre-order 3 giai đoạn & tồn kho 2 lớp, nút Mua ngay / Thêm giỏ / So sánh / Yêu thích / Zalo OA,
+ * mô tả & thông số kỹ thuật thu gọn/mở rộng, đánh giá xác thực từ khách đã mua,
+ * sản phẩm liên quan và lịch sử sản phẩm đã xem.
+ */
+
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -30,6 +39,12 @@ import {
 } from '../utils/format';
 import { getZaloChatUrl } from '../utils/zalo';
 
+/**
+ * Component trang Chi tiết sản phẩm (route `/san-pham/:slug`).
+ * Tải thông tin sản phẩm theo `slug`, tự động ghi nhận lịch sử đã xem và gợi ý sản phẩm cùng danh mục.
+ *
+ * @returns {JSX.Element} Giao diện chi tiết sản phẩm hoặc trạng thái đang tải / báo lỗi.
+ */
 export default function ProductDetailPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -46,6 +61,7 @@ export default function ProductDetailPage() {
     showToast,
   } = useCart();
 
+  // State dữ liệu sản phẩm, thư viện ảnh, số lượng mua và tùy chọn mở rộng / lọc đánh giá
   const [product, setProduct] = useState(null);
   const [related, setRelated] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -57,6 +73,7 @@ export default function ProductDetailPage() {
   const [specExpanded, setSpecExpanded] = useState(true);
   const [reviewFilter, setReviewFilter] = useState('ALL');
 
+  // Tải chi tiết sản phẩm theo slug, ghi nhận vào danh sách đã xem và tải sản phẩm liên quan cùng danh mục
   useEffect(() => {
     let active = true;
     window.scrollTo(0, 0);
@@ -75,6 +92,7 @@ export default function ProductDetailPage() {
         setProduct(data);
         recordRecentlyViewed(data);
 
+        // Tải tối đa 5 sản phẩm liên quan khác mã nằm cùng danh mục
         if (data?.ma_danh_muc) {
           api
             .get('/products', { params: { danh_muc: data.ma_danh_muc, limit: 6 } })
@@ -96,11 +114,13 @@ export default function ProductDetailPage() {
         if (active) setLoading(false);
       });
 
+    // Hủy cập nhật state khi đổi slug nhanh hoặc rời trang
     return () => {
       active = false;
     };
   }, [slug]);
 
+  // Hiển thị skeleton khi đang tải dữ liệu sản phẩm
   if (loading) {
     return (
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
@@ -109,6 +129,7 @@ export default function ProductDetailPage() {
     );
   }
 
+  // Hiển thị thông báo lỗi nếu không tìm thấy sản phẩm
   if (error || !product) {
     return (
       <main className="mx-auto max-w-4xl px-4 py-12">
@@ -125,6 +146,7 @@ export default function ProductDetailPage() {
     );
   }
 
+  // Chuẩn hóa danh sách ảnh theo 4 nhóm (Ảnh hộp, Mô hình, Runner, Phụ kiện) và ảnh đang chọn
   const allImages =
     product.hinh_anh?.length > 0
       ? product.hinh_anh
@@ -139,6 +161,7 @@ export default function ProductDetailPage() {
   const safeImages = images.length > 0 ? images : allImages;
   const currentImg = safeImages[imgIdx] || safeImages[0];
 
+  // Tính toán trạng thái hàng (Pre-order / Flash Sale / Hết hàng), tồn kho tối đa và đơn giá hiển thị
   const isPreOrder = Boolean(product.la_pre_order || product.trang_thai_hang === 'PRE_ORDER');
   const isFlashSale = Boolean(product.dang_flash_sale);
   const isOutOfStock = isPreOrder
@@ -153,6 +176,7 @@ export default function ProductDetailPage() {
   const isWishlisted = wishlistIds.includes(product.ma_san_pham);
   const isCompared = compareIds.includes(product.ma_san_pham);
 
+  // Quy đổi tiến độ Pre-order sang chỉ số bước (1: Đặt NSX, 2: Vận chuyển, 3: Hàng về kho)
   const stageStep =
     product.tien_do_pre_order === 'HANG_VE_KHO'
       ? 3
@@ -160,12 +184,20 @@ export default function ProductDetailPage() {
         ? 2
         : 1;
 
+  // Lọc danh sách đánh giá theo tab đang chọn (Tất cả / Có ảnh thành phẩm / 5 sao)
   const reviews = (product.danh_gia || []).filter((r) => {
     if (reviewFilter === 'PHOTO') return Boolean(r.link_anh_thanh_pham);
     if (reviewFilter === '5STAR') return Number(r.so_sao) === 5;
     return true;
   });
 
+  /**
+   * Đưa sản phẩm cùng số lượng đã chọn vào luồng thanh toán Mua ngay (`BUY_NOW`).
+   * Điều hướng tới trang đăng nhập trước nếu người dùng chưa xác thực.
+   *
+   * @param {Object} [target=product] - Sản phẩm cần mua ngay.
+   * @param {number} [quantity=qty] - Số lượng đặt mua.
+   */
   const handleQuickBuy = (target = product, quantity = qty) => {
     setBuyNowItem({ ...target, so_luong: quantity });
     if (!isAuthenticated) {
@@ -175,13 +207,14 @@ export default function ProductDetailPage() {
     navigate('/checkout?mode=buy-now');
   };
 
+  // Lọc tối đa 5 sản phẩm đã xem gần đây (loại trừ chính sản phẩm hiện tại)
   const recentFiltered = recentlyViewed
     .filter((i) => i.ma_san_pham !== product.ma_san_pham)
     .slice(0, 5);
 
   return (
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
-      {/* Breadcrumb */}
+      {/* Thanh điều hướng Breadcrumb */}
       <nav className="text-xs text-neutral-500">
         <Link to="/" className="hover:text-brand-orange">Trang chủ</Link>
         <span className="mx-1.5">/</span>
@@ -192,10 +225,10 @@ export default function ProductDetailPage() {
         <span className="font-semibold text-brand-navy">{product.ten_san_pham}</span>
       </nav>
 
-      {/* TOP 3-COLUMN WHITE HERO CARD (Theo mẫu tham khảo + Hướng A) */}
+      {/* Khối Hero 3 cột: Thư viện ảnh | Thông tin & Mua hàng | Cam kết bán hàng */}
       <section className="rounded-lg border border-neutral-200 bg-white p-4 sm:p-5">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* COL 1 (5 cols): 4-Group Image Tabs + Vertical Thumbnails + Main Image */}
+          {/* Cột 1 (5 cột): Tab phân loại 4 nhóm ảnh + Danh sách ảnh thu nhỏ + Ảnh chính */}
           <div className="space-y-2.5 lg:col-span-5">
             {availableGroups.length > 1 && (
               <div className="flex flex-wrap gap-1 text-[11px]">
@@ -265,7 +298,7 @@ export default function ProductDetailPage() {
                   </span>
                 )}
 
-                {/* Top-right Wishlist Heart */}
+                {/* Nút yêu thích (Wishlist) góc trên bên phải ảnh */}
                 <button
                   type="button"
                   onClick={() => toggleWishlist(product)}
@@ -306,7 +339,7 @@ export default function ProductDetailPage() {
             </div>
           </div>
 
-          {/* COL 2 (4 cols): Title, Status, Price, Qty & Action Buttons */}
+          {/* Cột 2 (4 cột): Tên sản phẩm, trạng thái, giá, số lượng & các nút thao tác mua */}
           <div className="space-y-3 lg:col-span-4">
             <div>
               <h1 className="text-lg font-black leading-snug tracking-tight text-brand-navy">
@@ -349,7 +382,7 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            {/* Price */}
+            {/* Giá bán hiệu lực và giá niêm yết (nếu có giảm giá) */}
             <div className="flex items-baseline gap-2.5 pt-1">
               <span className="font-mono text-2xl font-black text-red-600">
                 {formatVnd(displayPrice)}
@@ -366,7 +399,7 @@ export default function ProductDetailPage() {
               )}
             </div>
 
-            {/* Status / Pre-order Progress */}
+            {/* Trạng thái bán & thanh tiến độ 3 giai đoạn Pre-order */}
             <div className="space-y-1.5">
               <div className="text-xs font-semibold text-neutral-600">Trạng thái bán:</div>
               <div className="flex flex-wrap gap-2">
@@ -414,7 +447,7 @@ export default function ProductDetailPage() {
               )}
             </div>
 
-            {/* Quantity */}
+            {/* Bộ chọn số lượng mua giới hạn theo tồn kho / slot khả dụng */}
             <div className="flex items-center gap-3 pt-1">
               <div className="inline-flex items-center rounded border border-neutral-300 bg-white">
                 <button
@@ -440,7 +473,7 @@ export default function ProductDetailPage() {
               </span>
             </div>
 
-            {/* CTA Buttons */}
+            {/* Các nút hành động: Mua ngay/Đặt cọc, Thêm giỏ, So sánh, Tư vấn Zalo OA */}
             <div className="space-y-2 pt-1">
               <button
                 type="button"
@@ -527,7 +560,7 @@ export default function ProductDetailPage() {
             </div>
           </div>
 
-          {/* COL 3 (3 cols): CAM KẾT BÁN HÀNG */}
+          {/* Cột 3 (3 cột): Bảng cam kết bán hàng & chính sách bảo hành */}
           <div className="lg:col-span-3">
             <div className="overflow-hidden rounded-md border border-neutral-200 bg-white">
               <div className="bg-emerald-600 px-3.5 py-2.5 text-xs font-black uppercase tracking-wide text-white">
@@ -556,9 +589,10 @@ export default function ProductDetailPage() {
         </div>
       </section>
 
-      {/* MIDDLE 2-COLUMN: MÔ TẢ SẢN PHẨM (Left 8) + THÔNG SỐ KỸ THUẬT (Right 4) */}
+      {/* Khối giữa 2 cột: Mô tả chi tiết sản phẩm (8 cột) + Bảng thông số kỹ thuật (4 cột) */}
       <section className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
         {(() => {
+          // Tách nội dung mô tả & phụ kiện thành từng dòng gạch đầu dòng và kiểm tra nhóm dụng cụ
           const introBullets = parseMultilineItems(product.mo_ta_chi_tiet);
           const accessoryItems = parseMultilineItems(product.phu_kien_kem_theo, true);
           const isTool =
@@ -696,7 +730,7 @@ export default function ProductDetailPage() {
         </div>
       </section>
 
-      {/* VERIFIED REVIEWS */}
+      {/* Khối đánh giá đã xác thực từ khách hàng đã hoàn thành đơn hàng */}
       <section className="rounded-lg border border-neutral-200 bg-white p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-3">
           <div>

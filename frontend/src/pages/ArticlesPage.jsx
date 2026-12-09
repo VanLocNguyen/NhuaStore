@@ -1,8 +1,15 @@
+/**
+ * @file ArticlesPage.jsx
+ * @description Trang danh sách Tin tức, Sự kiện & Hướng dẫn lắp ráp (`/tin-tuc`).
+ * Cho phép người dùng lọc bài viết theo chuyên mục và điều hướng sang trang đọc chi tiết.
+ */
+
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
 import { formatDate, handleImgError, resolveAssetUrl } from '../utils/format';
 
+// Danh sách chuyên mục bài viết dùng cho bộ lọc tab
 const ARTICLE_CATS = [
   { code: '', label: 'Tất cả chuyên mục' },
   { code: 'HUONG_DAN_RAP', label: 'Hướng dẫn lắp ráp' },
@@ -10,11 +17,16 @@ const ARTICLE_CATS = [
   { code: 'TIN_MO_BAN', label: 'Tin mở bán & Phát hành' },
 ];
 
+/**
+ * Component trang danh sách bài viết, tải dữ liệu từ API `/articles` theo chuyên mục đang chọn.
+ * @returns {JSX.Element} Bộ lọc chuyên mục và lưới thẻ bài viết.
+ */
 export default function ArticlesPage() {
   const [articles, setArticles] = useState([]);
   const [cat, setCat] = useState('');
   const [loading, setLoading] = useState(true);
 
+  // Gọi lại API lấy danh sách bài viết mỗi khi người dùng đổi chuyên mục lọc
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -36,6 +48,7 @@ export default function ArticlesPage() {
 
   return (
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
+      {/* Tiêu đề trang và thanh nút lọc theo chuyên mục */}
       <section className="space-y-4 rounded-lg border border-neutral-200 bg-white p-5">
         <div className="border-b border-neutral-200 pb-3">
           <div className="font-mono text-xs text-neutral-500">HOBBY JOURNAL // bai_viet_tin_tuc</div>
@@ -61,6 +74,7 @@ export default function ArticlesPage() {
         </div>
       </section>
 
+      {/* Hiển thị skeleton đang tải, trạng thái rỗng hoặc lưới thẻ bài viết */}
       {loading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {[1, 2, 3].map((n) => (

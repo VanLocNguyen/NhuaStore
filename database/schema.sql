@@ -96,6 +96,12 @@ CREATE TABLE IF NOT EXISTS "san_pham" (
   "flash_sale_bat_dau" timestamp,
   "flash_sale_ket_thuc" timestamp,
   "flash_sale_so_luong" int NOT NULL DEFAULT 0 CHECK ("flash_sale_so_luong" >= 0),
+  "la_blind_box" boolean NOT NULL DEFAULT false,
+  "so_hop_moi_full_box" int NOT NULL DEFAULT 0 CHECK ("so_hop_moi_full_box" >= 0),
+  "gia_hop_le_niem_yet" decimal(12,2) CHECK ("gia_hop_le_niem_yet" IS NULL OR "gia_hop_le_niem_yet" >= 0),
+  "gia_hop_le_khuyen_mai" decimal(12,2) CHECK ("gia_hop_le_khuyen_mai" IS NULL OR "gia_hop_le_khuyen_mai" >= 0),
+  "gia_full_box_niem_yet" decimal(12,2) CHECK ("gia_full_box_niem_yet" IS NULL OR "gia_full_box_niem_yet" >= 0),
+  "gia_full_box_khuyen_mai" decimal(12,2) CHECK ("gia_full_box_khuyen_mai" IS NULL OR "gia_full_box_khuyen_mai" >= 0),
   "cap_do_grade" varchar(50) CHECK (
     "cap_do_grade" IS NULL OR "cap_do_grade" IN (
       'SD', 'EG', 'HG', 'HGUC', 'RG', 'MG', 'MG Ver.Ka', 'MGEX', 'PG', 'PG Unleashed', 'FM', 'RE/100'
@@ -127,6 +133,7 @@ CREATE TABLE IF NOT EXISTS "gio_hang" (
   "ma_muc_gio_hang" varchar(36) PRIMARY KEY,
   "ma_nguoi_dung" varchar(36) NOT NULL,
   "ma_san_pham" varchar(36) NOT NULL,
+  "hinh_thuc_mua" varchar(20) NOT NULL DEFAULT 'MAC_DINH' CHECK ("hinh_thuc_mua" IN ('MAC_DINH', 'HOP_LE', 'FULL_BOX')),
   "so_luong" int NOT NULL DEFAULT 1 CHECK ("so_luong" > 0),
   "ngay_cap_nhat" timestamp DEFAULT (now()),
   CONSTRAINT "uq_gio_hang_user_product" UNIQUE ("ma_nguoi_dung", "ma_san_pham")
@@ -194,6 +201,7 @@ CREATE TABLE IF NOT EXISTS "chi_tiet_don_hang" (
   "ma_chi_tiet_don" varchar(36) PRIMARY KEY,
   "ma_don_hang" varchar(36) NOT NULL,
   "ma_san_pham" varchar(36) NOT NULL,
+  "hinh_thuc_mua" varchar(20) NOT NULL DEFAULT 'MAC_DINH' CHECK ("hinh_thuc_mua" IN ('MAC_DINH', 'HOP_LE', 'FULL_BOX')),
   "so_luong" int NOT NULL DEFAULT 1 CHECK ("so_luong" > 0),
   "don_gia_snapshot" decimal(12,2) NOT NULL CHECK ("don_gia_snapshot" >= 0),
   "thanh_tien" decimal(12,2) NOT NULL CHECK ("thanh_tien" >= 0)

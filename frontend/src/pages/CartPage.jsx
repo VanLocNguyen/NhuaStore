@@ -1,3 +1,11 @@
+/**
+ * @file CartPage.jsx
+ * @description Trang Giỏ hàng (`/gio-hang`) tự động phân tách sản phẩm thành 2 nhóm độc lập:
+ * Hàng Có Sẵn (`IN_STOCK`) và Đặt Cọc Pre-order (`PRE_ORDER`).
+ * Cho phép điều chỉnh số lượng, xóa từng sản phẩm hoặc làm trống giỏ, xem tạm tính/tiền cọc
+ * và chuyển sang quy trình thanh toán Checkout.
+ */
+
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShoppingCart, Trash2 } from 'lucide-react';
@@ -5,12 +13,17 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { formatVnd, getEffectivePrice, getPreOrderDeposit, handleImgError, resolveAssetUrl } from '../utils/format';
 
+/**
+ * Component trang Giỏ hàng với 2 tab tách biệt giữa hàng có sẵn và hàng đặt trước.
+ * @returns {JSX.Element} Danh sách sản phẩm trong giỏ và bảng tóm tắt đơn hàng.
+ */
 export default function CartPage() {
   const { cartItems, updateQuantity, removeFromCart, clearCart } = useCart();
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('IN_STOCK');
 
+  // Phân nhóm sản phẩm trong giỏ thành hàng có sẵn và hàng Pre-order
   const inStockItems = cartItems.filter(
     (i) => !i.la_pre_order && i.trang_thai_hang !== 'PRE_ORDER'
   );
@@ -18,15 +31,21 @@ export default function CartPage() {
     (i) => Boolean(i.la_pre_order || i.trang_thai_hang === 'PRE_ORDER')
   );
 
+  // Xác định danh sách đang hiển thị theo tab và kiểm tra xem giỏ có đồng thời cả 2 nhóm không
   const currentList = activeTab === 'PRE_ORDER' ? preOrderItems : inStockItems;
   const isPre = activeTab === 'PRE_ORDER';
   const hasBothGroups = inStockItems.length > 0 && preOrderItems.length > 0;
 
+  // Tính tổng tiền hàng và tổng tiền đặt cọc (nếu đang xem tab Pre-order)
   const totalGoods = currentList.reduce((sum, i) => sum + getEffectivePrice(i) * Number(i.so_luong || 1), 0);
   const totalDeposit = isPre
     ? currentList.reduce((sum, i) => sum + getPreOrderDeposit(i) * Number(i.so_luong || 1), 0)
     : 0;
 
+  /**
+   * Điều hướng sang trang Checkout kèm nhóm giỏ hàng hiện tại;
+   * nếu chưa đăng nhập sẽ chuyển qua `/dang-nhap` với tham số `redirect`.
+   */
   const handleCheckout = () => {
     const dest = `/checkout?mode=cart&group=${activeTab}`;
     if (!isAuthenticated) {
@@ -74,6 +93,7 @@ export default function CartPage() {
           </div>
         </div>
 
+        {/* Cảnh báo khi giỏ hàng chứa song song cả hàng có sẵn và Pre-order */}
         {hasBothGroups && (
           <div className="rounded border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
             <strong>Lưu ý tự động tách đơn:</strong> Giỏ hàng đang có cả <strong>Hàng Có Sẵn</strong> ({inStockItems.length} mã) và <strong>Pre-order</strong> ({preOrderItems.length} mã). Khi sang bước Thanh toán, hệ thống sẽ tự động tách thành <strong>2 đơn hàng độc lập</strong> (mỗi đơn có phí vận chuyển riêng và đơn Pre-order bắt buộc đặt cọc qua MoMo).
@@ -206,6 +226,7 @@ export default function CartPage() {
             )}
           </div>
 
+          {/* Cột tóm tắt giá trị nhóm hàng hiện tại và nút tiến hành thanh toán */}
           <aside className="lg:col-span-4">
             <div className="space-y-4 rounded-md border border-neutral-200 bg-neutral-50 p-4">
               <h2 className="border-b border-neutral-200 pb-2 text-xs font-black uppercase tracking-wider text-brand-navy">

@@ -1,3 +1,11 @@
+/**
+ * @file Navbar.jsx
+ * @description Thanh điều hướng chính (sticky header) của Nhựa Store.
+ * Gồm 3 tầng: dải tiện ích trên cùng (sao chép mã giảm giá tân thủ), hàng tìm kiếm + nút Yêu thích/Giỏ hàng/Tài khoản,
+ * và thanh điều hướng phụ chứa dropdown danh mục động, các liên kết nhanh (Flash Sale, Pre-order, Tin tức, Chính sách)
+ * cùng lối vào So sánh, Đơn hàng và cổng Staff/Admin theo quyền tài khoản.
+ */
+
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -19,6 +27,10 @@ import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import { handleImgError, resolveAssetUrl } from '../utils/format';
 
+/**
+ * Component thanh điều hướng cố định phía trên toàn bộ trang.
+ * @returns {JSX.Element} Thanh utility strip và header chính của website.
+ */
 export default function Navbar() {
   const { totalCount, compareIds, wishlistIds, showToast } = useCart();
   const { user, isAuthenticated, isStaff, isAdmin, logout } = useAuth();
@@ -29,11 +41,13 @@ export default function Navbar() {
   const catMenuRef = useRef(null);
   const navigate = useNavigate();
 
+  // Đồng bộ từ khóa ô tìm kiếm khi query string `?q=` trên URL thay đổi
   useEffect(() => {
     const qParam = new URLSearchParams(location.search).get('q') || '';
     setKeyword(qParam);
   }, [location.search]);
 
+  // Tải cây danh mục sản phẩm từ backend để đổ vào dropdown "Danh mục"
   useEffect(() => {
     api
       .get('/catalog/categories')
@@ -41,7 +55,12 @@ export default function Navbar() {
       .catch(() => {});
   }, []);
 
+  // Đóng dropdown danh mục khi người dùng nhấp chuột ra ngoài vùng menu
   useEffect(() => {
+    /**
+     * Kiểm tra vị trí click; nếu nằm ngoài `catMenuRef` thì ẩn dropdown danh mục.
+     * @param {MouseEvent} e - Sự kiện mousedown trên document.
+     */
     const handleClickOutside = (e) => {
       if (catMenuRef.current && !catMenuRef.current.contains(e.target)) {
         setCatOpen(false);
@@ -51,11 +70,13 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // Đọc các tham số lọc hiện tại trên URL để làm nổi bật mục đang chọn
   const searchParams = new URLSearchParams(location.search);
   const activeCat = searchParams.get('danh_muc') || '';
   const activeStatus = searchParams.get('trang_thai') || '';
   const isFlash = searchParams.get('flash_sale') === 'true';
 
+  // Xây dựng danh sách danh mục cấp 1 động từ API; fallback về danh sách mặc định nếu API chưa trả về
   const rootCat = categories.find((c) => !c.ma_danh_muc_cha);
   const dynamicPrimaryCats = rootCat
     ? categories.filter((c) => c.ma_danh_muc_cha === rootCat.ma_danh_muc)
@@ -76,30 +97,45 @@ export default function Navbar() {
         ]
       : [
           { slug: '', label: 'Tất cả sản phẩm', hint: 'Toàn bộ kho' },
-          { slug: 'gunpla', label: 'Gunpla', hint: 'SD / EG / HG / RG / MG / PG' },
-          { slug: 'mo-hinh-nhan-vat', label: 'Girlpla & Mecha Girl', hint: '30MS / Frame Arms Girl' },
-          { slug: 'mecha-robot', label: 'Mecha Trung Quốc', hint: 'Motor Nuclear / HEMOXIAN' },
-          { slug: 'blokees-blind-box', label: 'Blokees & Blind Box', hint: 'Chính hãng' },
-          { slug: 'dung-cu-phu-kien', label: 'Dụng cụ & Phụ kiện', hint: 'Tamiya / GodHand / Base' },
+          { slug: 'gunpla', label: 'Gunpla', hint: 'EG / HG / RG / MG / PG' },
+          { slug: 'mecha-robot', label: 'Mecha Trung Quốc', hint: 'Motor Nuclear / HEMOXIAN / SNAA' },
+          { slug: 'blokees-blind-box', label: 'Blokees & Blind Box', hint: 'Transformers / Ultraman / Marvel' },
+          { slug: 'dung-cu-phu-kien', label: 'Dụng cụ & Phụ kiện', hint: 'Action Base / Trưng bày' },
+          { slug: 'pre-order', label: 'Hàng Đặt Trước', hint: 'Pre-Order chính hãng' },
         ];
 
+  /**
+   * Đăng xuất tài khoản hiện tại, hiển thị thông báo toast và điều hướng về trang chủ.
+   */
   const handleLogout = async () => {
     await logout();
     showToast('Đã đăng xuất tài khoản');
     navigate('/');
   };
 
+  /**
+   * Gửi form tìm kiếm sản phẩm bằng cách điều hướng về trang chủ kèm query `?q=...`.
+   * @param {React.FormEvent} e - Sự kiện submit của form tìm kiếm.
+   */
   const handleSearch = (e) => {
     e.preventDefault();
     const q = keyword.trim();
     navigate(q ? `/?q=${encodeURIComponent(q)}` : '/');
   };
 
+  /**
+   * Sao chép nhanh mã giảm giá dành cho thành viên mới (`NHUANEWBIE5`) vào clipboard.
+   */
   const copyNewbieCode = () => {
     navigator.clipboard?.writeText('NHUANEWBIE5').catch(() => {});
     showToast('Đã sao chép mã giảm giá: NHUANEWBIE5');
   };
 
+  /**
+   * Kiểm tra đường dẫn hiện tại có trùng khớp chính xác với `path` để tô sáng trạng thái active.
+   * @param {string} path - Đường dẫn cần so sánh.
+   * @returns {boolean} `true` nếu đang ở đúng trang đó.
+   */
   const isActivePath = (path) => location.pathname === path;
 
   return (
@@ -107,7 +143,7 @@ export default function Navbar() {
       {/* Top Utility Strip (Runner Navy #151D2A) */}
       <div className="bg-brand-navy text-xs text-neutral-300">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-1.5 sm:px-6">
-          <span>Nhựa Store • Chính hãng Bandai Spirits • Kotobukiya • Motor Nuclear • Tamiya</span>
+          <span>Nhựa Store • Chính hãng Bandai Spirits • Kotobukiya • Motor Nuclear • Blokees</span>
           <div className="flex flex-wrap items-center gap-4">
             <span>
               Mã thành viên mới:{' '}
@@ -156,7 +192,7 @@ export default function Navbar() {
                 type="text"
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
-                placeholder="Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Tamiya..."
+                placeholder="Tìm RG Hi-Nu, MG Barbatos, Motor Nuclear, Blokees Marvel..."
                 className="w-full px-3 py-2 text-xs text-neutral-900 placeholder-neutral-400 focus:outline-none"
               />
               <button
