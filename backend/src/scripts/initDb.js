@@ -66,20 +66,18 @@ async function ensureDatabaseReady({ forceSeed = false } = {}) {
         await client.query(`DELETE FROM chi_tiet_don_hang WHERE ma_san_pham = ANY($1::varchar[])`, [removedBlindBoxIds]);
 
         // Tạm tắt trigger khóa sửa/xóa audit log để dọn dữ liệu nhập kho của 22 mẫu Blind Box cũ
-        await client.query(`ALTER TABLE "chi_tiet_nhap_kho" DISABLE TRIGGER trg_immutable_chi_tiet_nhap_kho`);
-        await client.query(`ALTER TABLE "phieu_nhap_kho" DISABLE TRIGGER trg_immutable_phieu_nhap_kho`);
-        try {
-          await client.query(`DELETE FROM chi_tiet_nhap_kho WHERE ma_san_pham = ANY($1::varchar[])`, [removedBlindBoxIds]);
-          await client.query(`DELETE FROM phieu_nhap_kho WHERE ma_phieu_nhap = 'a0000000-0000-4000-8000-000000000009'`);
-          await client.query(
-            `UPDATE phieu_nhap_kho
-             SET tong_gia_tri = 5650000.00, ghi_chu = 'Nhập bổ sung 3 bộ Blokees Transformers'
-             WHERE ma_phieu_nhap = 'a0000000-0000-4000-8000-000000000011' AND tong_gia_tri = 49000000.00`
-          );
-        } finally {
-          await client.query(`ALTER TABLE "chi_tiet_nhap_kho" ENABLE TRIGGER trg_immutable_chi_tiet_nhap_kho`);
-          await client.query(`ALTER TABLE "phieu_nhap_kho" ENABLE TRIGGER trg_immutable_phieu_nhap_kho`);
-        }
+        // (nếu có lỗi, ROLLBACK của transaction sẽ tự động khôi phục lại trạng thái trigger)
+        await client.query(`ALTER TABLE "chi_tiet_nhap_kho" DISABLE TRIGGER USER`);
+        await client.query(`ALTER TABLE "phieu_nhap_kho" DISABLE TRIGGER USER`);
+        await client.query(`DELETE FROM chi_tiet_nhap_kho WHERE ma_san_pham = ANY($1::varchar[])`, [removedBlindBoxIds]);
+        await client.query(`DELETE FROM phieu_nhap_kho WHERE ma_phieu_nhap = 'a0000000-0000-4000-8000-000000000009'`);
+        await client.query(
+          `UPDATE phieu_nhap_kho
+           SET tong_tien_nhap = 5650000.00, ghi_chu_nhap = 'Nhập bổ sung 3 bộ Blokees Transformers'
+           WHERE ma_phieu_nhap = 'a0000000-0000-4000-8000-000000000011' AND tong_tien_nhap = 49000000.00`
+        );
+        await client.query(`ALTER TABLE "chi_tiet_nhap_kho" ENABLE TRIGGER USER`);
+        await client.query(`ALTER TABLE "phieu_nhap_kho" ENABLE TRIGGER USER`);
 
         await client.query(`DELETE FROM gio_hang WHERE ma_san_pham = ANY($1::varchar[])`, [removedBlindBoxIds]);
         await client.query(`DELETE FROM danh_sach_yeu_thich WHERE ma_san_pham = ANY($1::varchar[])`, [removedBlindBoxIds]);
