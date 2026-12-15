@@ -56,8 +56,8 @@ export default function Footer() {
               </Link>
             </li>
             <li>
-              <Link to="/?danh_muc=blokees-blind-box" className="transition hover:text-brand-orange">
-                Blokees &amp; Blind Box (Transformers, Ultraman, Marvel)
+              <Link to="/?danh_muc=blokees" className="transition hover:text-brand-orange">
+                Blokees (Transformers, Marvel)
               </Link>
             </li>
             <li>

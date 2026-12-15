@@ -30,19 +30,101 @@ async function ensureDatabaseReady({ forceSeed = false } = {}) {
       await client.query(schemaSql);
       console.log('[db:init] Nạp schema.sql thành công!');
     } else {
-      // Đảm bảo các cột mới (Blind Box / hình thức mua) tồn tại trên CSDL cũ trước khi seed
+      // Dọn bỏ dữ liệu & các cột Blind Box cũ nếu vẫn tồn tại trên CSDL cũ
+      const removedBlindBoxIds = [
+        '40000000-0000-4000-8000-000000000016',
+        '40000000-0000-4000-8000-000000000017',
+        '40000000-0000-4000-8000-000000000018',
+        '40000000-0000-4000-8000-000000000039',
+        '40000000-0000-4000-8000-000000000040',
+        '40000000-0000-4000-8000-000000000041',
+        '40000000-0000-4000-8000-000000000042',
+        '40000000-0000-4000-8000-000000000043',
+        '40000000-0000-4000-8000-000000000044',
+        '40000000-0000-4000-8000-000000000045',
+        '40000000-0000-4000-8000-000000000046',
+        '40000000-0000-4000-8000-000000000047',
+        '40000000-0000-4000-8000-000000000048',
+        '40000000-0000-4000-8000-000000000049',
+        '40000000-0000-4000-8000-000000000050',
+        '40000000-0000-4000-8000-000000000051',
+        '40000000-0000-4000-8000-000000000052',
+        '40000000-0000-4000-8000-000000000053',
+        '40000000-0000-4000-8000-000000000054',
+        '40000000-0000-4000-8000-000000000055',
+        '40000000-0000-4000-8000-000000000069',
+        '40000000-0000-4000-8000-000000000070',
+      ];
+      await client.query(
+        `DELETE FROM danh_gia_san_pham WHERE ma_chi_tiet_don IN (
+           SELECT ma_chi_tiet_don FROM chi_tiet_don_hang WHERE ma_san_pham = ANY($1::varchar[])
+         )`,
+        [removedBlindBoxIds]
+      );
+      await client.query(`DELETE FROM chi_tiet_don_hang WHERE ma_san_pham = ANY($1::varchar[])`, [removedBlindBoxIds]);
+      await client.query(`DELETE FROM chi_tiet_phieu_nhap WHERE ma_san_pham = ANY($1::varchar[])`, [removedBlindBoxIds]);
+      await client.query(`DELETE FROM phieu_nhap_kho WHERE ma_phieu_nhap = 'a0000000-0000-4000-8000-000000000009'`);
+      await client.query(`DELETE FROM gio_hang WHERE ma_san_pham = ANY($1::varchar[])`, [removedBlindBoxIds]);
+      await client.query(`DELETE FROM danh_sach_yeu_thich WHERE ma_san_pham = ANY($1::varchar[])`, [removedBlindBoxIds]);
+      await client.query(`DELETE FROM hinh_anh_san_pham WHERE ma_san_pham = ANY($1::varchar[])`, [removedBlindBoxIds]);
+      await client.query(`DELETE FROM san_pham WHERE ma_san_pham = ANY($1::varchar[])`, [removedBlindBoxIds]);
+      await client.query(
+        `UPDATE don_hang
+         SET tong_tien_hang = 858000.00, tong_thanh_toan = 888000.00,
+             ghi_chu_don_hang = 'Đơn bộ sưu tập Blokees Marvel'
+         WHERE ma_don_hang = '90000000-0000-4000-8000-000000000009' AND tong_tien_hang = 1454000.00`
+      );
+      await client.query(
+        `UPDATE phieu_nhap_kho
+         SET tong_gia_tri = 5650000.00, ghi_chu = 'Nhập bổ sung 3 bộ Blokees Transformers'
+         WHERE ma_phieu_nhap = 'a0000000-0000-4000-8000-000000000011' AND tong_gia_tri = 49000000.00`
+      );
+      await client.query(
+        `UPDATE danh_muc SET ten_danh_muc = 'Blokees', duong_dan_slug = 'blokees'
+         WHERE ma_danh_muc = '30000000-0000-4000-8000-000000000007' AND duong_dan_slug = 'blokees-blind-box'`
+      );
+      await client.query(
+        `DELETE FROM danh_muc WHERE ma_danh_muc = '30000000-0000-4000-8000-000000000009'`
+      );
+      // Đồng bộ nhóm Mecha Third-Party & tách chi tiết theo từng hãng (Motor Nuclear, SNAA, HEMOXIAN)
+      await client.query(
+        `UPDATE danh_muc SET ten_danh_muc = 'Mecha Third-Party', duong_dan_slug = 'mecha-third-party'
+         WHERE ma_danh_muc = '30000000-0000-4000-8000-000000000006'`
+      );
+      await client.query(
+        `UPDATE danh_muc SET ten_danh_muc = 'Motor Nuclear', duong_dan_slug = 'motor-nuclear'
+         WHERE ma_danh_muc = '30000000-0000-4000-8000-000000000018'`
+      );
+      await client.query(`
+        INSERT INTO "danh_muc" ("ma_danh_muc", "ten_danh_muc", "duong_dan_slug", "ma_danh_muc_cha", "da_xoa", "thoi_gian_xoa") VALUES
+          ('30000000-0000-4000-8000-000000000019', 'SNAA (Supernova)', 'snaa-supernova', '30000000-0000-4000-8000-000000000006', false, NULL),
+          ('30000000-0000-4000-8000-000000000020', 'HEMOXIAN / Nonzero Studio', 'hemoxian', '30000000-0000-4000-8000-000000000006', false, NULL)
+        ON CONFLICT ("ma_danh_muc") DO UPDATE SET
+          "ten_danh_muc" = EXCLUDED."ten_danh_muc",
+          "duong_dan_slug" = EXCLUDED."duong_dan_slug",
+          "ma_danh_muc_cha" = EXCLUDED."ma_danh_muc_cha";
+      `);
+      await client.query(
+        `UPDATE san_pham SET ma_danh_muc = '30000000-0000-4000-8000-000000000019'
+         WHERE ma_thuong_hieu = '20000000-0000-4000-8000-000000000005' AND ma_danh_muc = '30000000-0000-4000-8000-000000000018'`
+      );
+      await client.query(
+        `UPDATE san_pham SET ma_danh_muc = '30000000-0000-4000-8000-000000000020'
+         WHERE ma_thuong_hieu = '20000000-0000-4000-8000-000000000006' AND ma_danh_muc = '30000000-0000-4000-8000-000000000018'`
+      );
+
       await client.query(`
         ALTER TABLE "san_pham"
-          ADD COLUMN IF NOT EXISTS "la_blind_box" boolean NOT NULL DEFAULT false,
-          ADD COLUMN IF NOT EXISTS "so_hop_moi_full_box" int NOT NULL DEFAULT 0,
-          ADD COLUMN IF NOT EXISTS "gia_hop_le_niem_yet" decimal(12,2),
-          ADD COLUMN IF NOT EXISTS "gia_hop_le_khuyen_mai" decimal(12,2),
-          ADD COLUMN IF NOT EXISTS "gia_full_box_niem_yet" decimal(12,2),
-          ADD COLUMN IF NOT EXISTS "gia_full_box_khuyen_mai" decimal(12,2);
+          DROP COLUMN IF EXISTS "la_blind_box",
+          DROP COLUMN IF EXISTS "so_hop_moi_full_box",
+          DROP COLUMN IF EXISTS "gia_hop_le_niem_yet",
+          DROP COLUMN IF EXISTS "gia_hop_le_khuyen_mai",
+          DROP COLUMN IF EXISTS "gia_full_box_niem_yet",
+          DROP COLUMN IF EXISTS "gia_full_box_khuyen_mai";
         ALTER TABLE "gio_hang"
-          ADD COLUMN IF NOT EXISTS "hinh_thuc_mua" varchar(20) NOT NULL DEFAULT 'MAC_DINH';
+          DROP COLUMN IF EXISTS "hinh_thuc_mua";
         ALTER TABLE "chi_tiet_don_hang"
-          ADD COLUMN IF NOT EXISTS "hinh_thuc_mua" varchar(20) NOT NULL DEFAULT 'MAC_DINH';
+          DROP COLUMN IF EXISTS "hinh_thuc_mua";
       `);
     }
 

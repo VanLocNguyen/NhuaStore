@@ -98,8 +98,8 @@ export default function Navbar() {
       : [
           { slug: '', label: 'Tất cả sản phẩm', hint: 'Toàn bộ kho' },
           { slug: 'gunpla', label: 'Gunpla', hint: 'EG / HG / RG / MG / PG' },
-          { slug: 'mecha-robot', label: 'Mecha Trung Quốc', hint: 'Motor Nuclear / HEMOXIAN / SNAA' },
-          { slug: 'blokees-blind-box', label: 'Blokees & Blind Box', hint: 'Transformers / Ultraman / Marvel' },
+          { slug: 'mecha-third-party', label: 'Mecha Third-Party', hint: 'Motor Nuclear / SNAA / HEMOXIAN' },
+          { slug: 'blokees', label: 'Blokees', hint: 'Transformers / Marvel' },
           { slug: 'dung-cu-phu-kien', label: 'Dụng cụ & Phụ kiện', hint: 'Action Base / Trưng bày' },
           { slug: 'pre-order', label: 'Hàng Đặt Trước', hint: 'Pre-Order chính hãng' },
         ];

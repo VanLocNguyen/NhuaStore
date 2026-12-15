@@ -282,7 +282,7 @@ export default function HomePage() {
                   </Link>
                 </li>
                 <li className="py-2.5">
-                  <Link to="/?danh_muc=mecha-robot" className="hover:text-brand-orange">
+                  <Link to="/?danh_muc=mecha-third-party" className="hover:text-brand-orange">
                     <span className="font-mono font-bold text-brand-navy">[DIE-CAST]</span> Motor Nuclear Ao Bing, Bai Qi, Zhao Yun &amp; HEMOXIAN Thor sẵn kho.
                   </Link>
                 </li>
